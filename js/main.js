@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Low priority: Load when browser is truly idle
     onIdle(() => {
         Promise.all([
-            import('./three-background.js').then(m => m.initThreeBackground()),
+            import('./background.js').then(m => m.initBackground()),
             import('./terminal.js').then(m => m.initTerminal()),
             import('./konami.js').then(m => m.initKonami()),
             import('./dos-mode.js').then(m => m.initDosMode())

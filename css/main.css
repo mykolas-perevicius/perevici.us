@@ -603,8 +603,8 @@ section {
 
 }
 
-/* Three.js Background Canvas */
-#threejsBackground {
+/* Background Canvas (background.js) */
+#backgroundCanvas {
     position: fixed;
     top: 0;
     left: 0;
@@ -616,20 +616,20 @@ section {
 }
 
 /* Light mode - more contrast for visibility against bright background */
-[data-theme="light"] #threejsBackground {
+[data-theme="light"] #backgroundCanvas {
     opacity: 0.5;
     filter: saturate(1.2) contrast(1.1) brightness(0.85);
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #threejsBackground {
+    #backgroundCanvas {
         display: none;
     }
 }
 
 /* Reduce complexity on mobile for performance */
 @media (max-width: 768px) {
-    #threejsBackground {
+    #backgroundCanvas {
         opacity: 0.2;
     }
 }

@@ -4,14 +4,14 @@
 import { spawn } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import * as playwright from 'playwright';
-import { installPageChecks } from './page-checks.mjs';
+import { installBackgroundProbe, installPageChecks } from './page-checks.mjs';
 
 const engine = process.argv[2] ?? 'chromium';
 const PORT = 4173;
 const base = `http://localhost:${PORT}/`;
 
 // What one visit may cost, scrolled to the end, with text files gzipped like on Pages
-const BUDGET = { bytes: 400 * 1024, requests: 40 };
+const BUDGET = { bytes: 275 * 1024, requests: 40 };
 
 const problems = [];
 const notes = [];
@@ -102,9 +102,6 @@ async function checkContrast(page, selector, label) {
 }
 
 async function checkPage(page, { phone, reduced, theme }) {
-  const requests = [];
-  page.on('request', (request) => requests.push(request.url()));
-
   // Theme follows the system; the toggle is on screen, works and is remembered
   const themeNow = () => page.evaluate(() => document.documentElement.dataset.theme);
   check(await themeNow() === theme, `starts in the ${await themeNow()} theme`);
@@ -119,11 +116,10 @@ async function checkPage(page, { phone, reduced, theme }) {
   check(await themeNow() === other, 'theme choice is lost on reload');
   await toggle.click();
 
-  // Background: draws with motion allowed, is never even downloaded without
+  // Background: draws only with motion allowed
   if (reduced) {
     await page.waitForTimeout(1500);
     check(await page.evaluate(() => window.__draws) === 0, 'background draws under reduced motion');
-    check(!requests.some((url) => url.includes('three.min')), 'Three.js is downloaded under reduced motion');
   } else {
     await page.waitForFunction(() => window.__draws > 0, null, { timeout: 15000 })
       .catch(() => check(false, 'background never draws'));
@@ -400,7 +396,7 @@ async function checkTerminal(page) {
   await terminal.waitFor({ state: 'hidden' });
 }
 
-// The page must appear even when the font and script hosts never answer
+// The page must appear even when the font host never answers
 async function checkFirstPaint() {
   where = 'first paint';
   const context = await browser.newContext({ ...VIEWPORTS.desktop, colorScheme: 'light' });
@@ -411,7 +407,7 @@ async function checkFirstPaint() {
     () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime, null, { timeout: 6000 },
   ).then((h) => h.jsonValue(), () => null);
   check(painted !== null, 'nothing is painted while the font host is silent');
-  if (painted !== null) notes.push(`first paint with fonts and Three.js held back: ${Math.round(painted)} ms`);
+  if (painted !== null) notes.push(`first paint with the font host silent: ${Math.round(painted)} ms`);
   await context.close();
 
   // The right theme must be there before the main script runs, or light visitors see a dark flash
@@ -455,6 +451,97 @@ async function checkBackgroundStops() {
     }
     await context.close();
   }
+}
+
+// How many dots and lines, in which colors and how sharp, and when it pauses
+async function checkBackgroundLook() {
+  const setups = {
+    'desktop dark': { ...VIEWPORTS.desktop, colorScheme: 'dark' },
+    'desktop light': { ...VIEWPORTS.desktop, colorScheme: 'light' },
+    'phone dark': { ...VIEWPORTS.phone, deviceScaleFactor: 3, colorScheme: 'dark' },
+  };
+  const colors = {
+    dark: [[0, 212, 255], [64, 224, 208]],
+    light: [[0, 120, 212], [0, 201, 255]],
+  };
+  for (const [name, options] of Object.entries(setups)) {
+    where = `${name} background`;
+    const phone = name.startsWith('phone');
+    const { context, page } = await open(options, '', `(${installBackgroundProbe})([30])`);
+    const drawn = (n) => page.waitForFunction((least) => window.__background.frames >= least, n, { timeout: 30000 });
+    await drawn(60);
+    const { shots, points, lines, costs, width, height } = await page.evaluate(() => {
+      const { contexts: [gl], ...rest } = window.__background;
+      return { ...rest, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
+    });
+    check(points === (phone ? 200 : 1000), `draws ${points} dots`);
+    check(phone ? lines === 0 : lines > 500 && lines < 4000, `draws ${lines} lines`);
+    // Sharp on dense screens, but never more than two pixels a point
+    const ratio = Math.min(options.deviceScaleFactor ?? 1, 2);
+    check(width === options.viewport.width * ratio && height === options.viewport.height * ratio, `draws at ${width}x${height}`);
+
+    // Each untouched dot has the opacity 0.6, stored as 0.6 x color and 0.6 x 0.6 alpha
+    const pixels = Buffer.from(shots[30], 'base64');
+    const [from, to] = colors[options.colorScheme];
+    let [dots, right, faint, tinted] = [0, 0, 0, 0];
+    const within = (value, a, b, slack) => value >= Math.min(a, b) - slack && value <= Math.max(a, b) + slack;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const alpha = pixels[i + 3];
+      if (Math.abs(alpha - 92) <= 1) {
+        dots++;
+        if ([0, 1, 2].every((c) => within(pixels[i + c] / 0.6, from[c], to[c], 4))) right++;
+      } else if (!phone && alpha >= 20 && alpha <= 38) {
+        faint++;
+        if ([0, 1, 2].every((c) => within(pixels[i + c] / alpha * 255, from[c], from[c], 30))) tinted++;
+      }
+    }
+    check(dots > 200 && right / dots > 0.9, `${right} of ${dots} dot pixels have the theme's colors`);
+    check(phone || (faint > 1000 && tinted / faint > 0.7), `${tinted} of ${faint} line pixels have the theme's color`);
+
+    const median = costs.slice(5).sort((a, b) => a - b)[Math.floor((costs.length - 5) / 2)];
+    check(median < (phone ? 2 : 5), `a frame takes ${median.toFixed(2)} ms of script`);
+    notes.push(`${where}: ${points} dots, ${lines} lines, ${right}/${dots} dot and ${tinted}/${faint} line pixels in the theme's colors, ${median.toFixed(2)} ms of script a frame`);
+
+    // Pauses in a hidden tab, in MS-DOS mode and behind the resume, and comes back
+    const pauses = {
+      'a hidden tab': (on) => page.evaluate((hidden) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, on),
+      'MS-DOS mode': (on) => page.evaluate((dos) => document.documentElement.toggleAttribute('data-dos-mode', dos)
+        && document.documentElement.setAttribute('data-dos-mode', 'true'), on),
+      'the resume window': async (on) => {
+        await page.locator(on ? '.resume-widget' : '.word-close').click();
+        await page.locator('.word-modal-overlay').waitFor({ state: on ? 'visible' : 'detached' });
+      },
+      'a lost graphics context': (on) => page.evaluate((lost) => {
+        const gl = window.__background.contexts[0];
+        window.__loseContext ??= gl.getExtension('WEBGL_lose_context');
+        if (lost) window.__loseContext.loseContext(); else window.__loseContext.restoreContext();
+      }, on),
+    };
+    for (const [cause, set] of Object.entries(pauses)) {
+      await set(true);
+      await page.waitForTimeout(500);
+      check(await drawsDuring(page, 500) === 0, `keeps drawing with ${cause}`);
+      await set(false);
+      const before = await page.evaluate(() => window.__background.frames);
+      await drawn(before + 5).catch(() => check(false, `does not come back after ${cause}`));
+    }
+    await context.close();
+  }
+
+  // Quietly absent without WebGL
+  where = 'no WebGL';
+  const { context, page } = await open(VIEWPORTS.desktop, '', () => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return type.startsWith('webgl') ? null : getContext.call(this, type, ...rest);
+    };
+  });
+  await page.locator('.filter-chip').first().waitFor();
+  await page.waitForTimeout(500);
+  await context.close();
 }
 
 // Everything must keep working, for this visit, when the browser blocks storage
@@ -614,6 +701,7 @@ await step('widths', async () => {
 
 await step('first paint', checkFirstPaint);
 await step('background', checkBackgroundStops);
+await step('background look', checkBackgroundLook);
 await step('storage', checkBlockedStorage);
 await step('sharing', checkSharing);
 if (engine === 'chromium') {

@@ -573,7 +573,7 @@
     color: #0f0 !important;
 }
 
-[data-dos-mode="true"] #threejsBackground {
+[data-dos-mode="true"] #backgroundCanvas {
     display: none !important;
 }
 

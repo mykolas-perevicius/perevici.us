@@ -1,4 +1,51 @@
-// Runs inside the page (added with addInitScript): contrast and visibility helpers.
+// These run inside the page (added with addInitScript).
+
+// Watches the background: what each frame draws, how long its script takes, and its pixels
+// after the frames named in `shots` (kept in base64, as RGBA rows from the bottom up)
+export function installBackgroundProbe(shots = []) {
+  const probe = window.__background = { frames: 0, costs: [], contexts: [], shots: {}, points: 0, lines: 0, atFrame: null };
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    const context = getContext.call(this, type, ...rest);
+    if (context && type.startsWith('webgl') && !probe.contexts.includes(context)) probe.contexts.push(context);
+    return context;
+  };
+  let drew = false;
+  for (const name of ['WebGLRenderingContext', 'WebGL2RenderingContext']) {
+    const proto = window[name]?.prototype;
+    if (!proto) continue;
+    for (const [method, countAt] of [['drawArrays', 2], ['drawElements', 1]]) {
+      const original = proto[method];
+      proto[method] = function (...args) {
+        drew = true;
+        if (args[0] === this.POINTS) probe.points = args[countAt];
+        if (args[0] === this.LINES) probe.lines = args[countAt] / 2;
+        return original.apply(this, args);
+      };
+    }
+  }
+  const nextFrame = window.requestAnimationFrame;
+  window.requestAnimationFrame = (callback) => nextFrame.call(window, (time) => {
+    drew = false;
+    const start = performance.now();
+    callback(time);
+    const cost = performance.now() - start;
+    if (!drew) return;
+    probe.frames++;
+    probe.costs.push(cost);
+    if (shots.includes(probe.frames)) {
+      const gl = probe.contexts[0];
+      const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+      gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let text = '';
+      for (let i = 0; i < pixels.length; i += 0x8000) text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
+      probe.shots[probe.frames] = btoa(text);
+    }
+    probe.atFrame?.(probe.frames);
+  });
+}
+
+// Contrast and visibility helpers
 export function installPageChecks() {
   // Count what the background actually draws, whatever library draws it
   window.__draws = 0;
