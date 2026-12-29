@@ -74,6 +74,8 @@ desktop, reduced motion, dialogs, contrast, focus rings and a page weight budget
 never publishes. To run it yourself: `npm install --no-save playwright && npx playwright install chromium`,
 then `node tests/browser/smoke.mjs chromium`.
 
+The social preview image is drawn by `node scripts/generate-og.js`; CI fails when `og-image.png` doesn't match it.
+
 ### GitHub Pages Setup
 
 1. Repository is configured to serve from `main` branch

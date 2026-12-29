@@ -8,7 +8,9 @@ Resolved 2026-12-29 and removed: missing `og:image` tags, `requestIdleCallback` 
 Three.js under reduced motion, background cost per frame, small accent text in the light theme,
 resume typing time, terminal project listing, stocksandoptions.org repo link
 (the `Stimulator` spelling is the real repo name), light-theme headings and focus rings, keyboard use of
-the resume window, the "coming soon" downloads (removed until files exist), render-blocking fonts.
+the resume window, the "coming soon" downloads (removed until files exist), render-blocking fonts, the plain preview image,
+the RIFE repo link (public, checked), Three.js (replaced by `js/background.js`), Minimize and Maximize,
+blocked browser storage.
 
 ---
 
@@ -26,13 +28,13 @@ They could leak into search results or PR descriptions.
 
 ## Social preview
 
-- **`og-image.png` is a plain gradient** — the image tags now point to it (1200×630), but it has no name or text, so shared links show an empty picture.
-  - *Severity:* medium. *Suggested fix:* a designed card with the name on it, then change `twitter:card` from `summary` to `summary_large_image` and update the two alt texts.
+- **`twitter:card` is still `summary`** — X shows the preview image as a small square. The line sits next to pending wording edits, so it was left alone.
+  - *Severity:* low. *Suggested fix:* change it to `summary_large_image` once those edits land.
+- **Internal docs may be public pages** — GitHub Pages can turn the Markdown files in this repo (`STATUS.md`, `CHANGELOG.md`, ...) into pages of the site, stale facts included. Not checked.
+  - *Severity:* medium if so. *Suggested fix:* a `_config.yml` whose `exclude` list names them.
 
 ## URL / link integrity
 
-- **RIFE Gameplay Interpolation URL** — content reconciliation pass changed this from `Video-Frame-Interpolation` to `rife-gameplay-interpolation` (the resume URL). Not verified yet; if only the old repo exists publicly, the link will 404.
-  - *Severity:* high if 404. *Suggested fix:* verify which repo exists; if both, ensure the resume's repo is the canonical one.
 - **Education Playground "Live" link** — opens a sales page, not the notebooks the card describes.
   - *Severity:* medium. *Suggested fix:* link to the notebooks, or drop the link and keep GitHub.
 - **Five `target="_blank"` links without `rel="noopener"`** — the TapiaTax, UserAuthGuard and Bessemer company names and both Education Playground links, left alone because wording edits next to them are pending. Current browsers imply `noopener`.
@@ -44,10 +46,6 @@ They could leak into search results or PR descriptions.
   - *Severity:* low. *Suggested fix:* send through a form service.
 - **`CLAUDE.md` describes a removed metrics pipeline** — `metrics.js`, `metrics.json`, `scripts/build-metrics.ts` and `xp-window.js` no longer exist.
   - *Severity:* low. *Suggested fix:* prune those sections.
-- **Three.js is a third of the page** — about 133 KB of the roughly 390 KB, plus parsing, to draw dots and lines. It never holds up the page, but phones pay for it too.
-  - *Severity:* low. *Suggested fix:* draw them with a small WebGL script of our own.
-- **Minimize and Maximize in the resume window** — do nothing.
-  - *Severity:* low. *Suggested fix:* let Minimize close the window and Maximize fill the screen.
 
 ## Content gaps the reconciliation pass did NOT add (consider whether to add)
 
