@@ -1,4 +1,6 @@
 // Main initialization - Critical modules only
+import { saveSetting } from './storage.js';
+
 // Theme Management
 function initTheme() {
     // A script in the page's head has already picked the saved or the system theme
@@ -21,8 +23,8 @@ function toggleTheme() {
     const currentTheme = document.documentElement.getAttribute('data-theme');
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
     updateThemeIcon(newTheme);
+    saveSetting('localStorage', 'theme', newTheme);
 }
 
 // Typing Animation

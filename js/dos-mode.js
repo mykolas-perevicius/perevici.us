@@ -1,10 +1,12 @@
 // MS-DOS Mode Toggle
+import { readSetting, saveSetting } from './storage.js';
+
 export function initDosMode() {
     const toggle = document.getElementById('dosModeToggle');
     if (!toggle) return;
 
     // Check for saved preference
-    const savedMode = localStorage.getItem('dosMode');
+    const savedMode = readSetting('localStorage', 'dosMode');
     if (savedMode === 'true') {
         document.documentElement.setAttribute('data-dos-mode', 'true');
         toggle.textContent = 'EXIT';
@@ -17,7 +19,7 @@ export function initDosMode() {
             // Exit DOS mode
             document.documentElement.removeAttribute('data-dos-mode');
             toggle.textContent = 'C:\\>_';
-            localStorage.setItem('dosMode', 'false');
+            saveSetting('localStorage', 'dosMode', 'false');
 
             // Show a "Windows is shutting down" style message
             showDosMessage('Exiting MS-DOS Mode...');
@@ -25,7 +27,7 @@ export function initDosMode() {
             // Enter DOS mode
             document.documentElement.setAttribute('data-dos-mode', 'true');
             toggle.textContent = 'EXIT';
-            localStorage.setItem('dosMode', 'true');
+            saveSetting('localStorage', 'dosMode', 'true');
 
             // Show DOS boot message
             showDosBootSequence();

@@ -1,4 +1,6 @@
 // Hint chips and idle micro-hint system
+import { readSetting, saveSetting } from './storage.js';
+
 export function initHints() {
     // Lightbulb SVG icon
     const lightbulbSVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -67,7 +69,7 @@ export function initHints() {
 
 function initIdleMicroHint() {
     let idleTimer;
-    const hasShownIdleHint = sessionStorage.getItem('idleHintShown');
+    const hasShownIdleHint = readSetting('sessionStorage', 'idleHintShown');
 
     if (hasShownIdleHint) return;
 
@@ -79,10 +81,10 @@ function initIdleMicroHint() {
 
     function resetIdleTimer() {
         clearTimeout(idleTimer);
-        if (!sessionStorage.getItem('idleHintShown')) {
+        if (!readSetting('sessionStorage', 'idleHintShown')) {
             idleTimer = setTimeout(() => {
                 idleHint.classList.add('show');
-                sessionStorage.setItem('idleHintShown', 'true');
+                saveSetting('sessionStorage', 'idleHintShown', 'true');
             }, 10000);
         }
     }
@@ -95,7 +97,7 @@ function initIdleMicroHint() {
     ['mousemove', 'keydown', 'scroll', 'click', 'touchstart'].forEach(event => {
         document.addEventListener(event, () => {
             hideIdleHint();
-            if (!sessionStorage.getItem('idleHintShown')) {
+            if (!readSetting('sessionStorage', 'idleHintShown')) {
                 resetIdleTimer();
             }
         }, { passive: true });
