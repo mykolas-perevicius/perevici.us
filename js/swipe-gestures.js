@@ -1,4 +1,6 @@
 // Swipe Gestures for Mobile Navigation
+import { isOverlayOpen } from './overlay.js';
+
 export function initSwipeGestures() {
     let touchStartX = 0;
     let touchStartY = 0;
@@ -10,23 +12,14 @@ export function initSwipeGestures() {
 
     // Get all main sections
     const sections = Array.from(document.querySelectorAll('section[id]'));
-    let currentSectionIndex = 0;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-    // Track which section is currently in view
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting && entry.intersectionRatio > 0.5) {
-                const index = sections.indexOf(entry.target);
-                if (index !== -1) {
-                    currentSectionIndex = index;
-                }
-            }
-        });
-    }, {
-        threshold: 0.5
-    });
-
-    sections.forEach(section => observer.observe(section));
+    // Last section that starts above the middle of the screen, or -1 in the hero
+    // (sections are taller than a phone screen, so visible ratios don't work here)
+    function getCurrentSectionIndex() {
+        const middle = window.innerHeight / 2;
+        return sections.filter(section => section.getBoundingClientRect().top <= middle).length - 1;
+    }
 
     // Touch event handlers
     function handleTouchStart(e) {
@@ -44,35 +37,39 @@ export function initSwipeGestures() {
         const horizontalDistance = touchEndX - touchStartX;
         const verticalDistance = Math.abs(touchEndY - touchStartY);
 
-        // Only process if it's a primarily horizontal swipe
-        if (verticalDistance > maxVerticalDistance) {
+        // Only process if it's a primarily horizontal swipe on the page itself
+        if (verticalDistance > maxVerticalDistance ||
+            verticalDistance > Math.abs(horizontalDistance) ||
+            isOverlayOpen()) {
             return;
         }
 
+        const currentSectionIndex = getCurrentSectionIndex();
+
         // Swipe left (next section)
         if (horizontalDistance < -minSwipeDistance) {
-            navigateToSection(currentSectionIndex + 1);
+            navigateToSection(currentSectionIndex + 1, 'next');
         }
 
         // Swipe right (previous section)
         if (horizontalDistance > minSwipeDistance) {
-            navigateToSection(currentSectionIndex - 1);
+            navigateToSection(currentSectionIndex - 1, 'prev');
         }
     }
 
-    function navigateToSection(index) {
+    function navigateToSection(index, direction) {
         if (index < 0 || index >= sections.length) {
             return; // Out of bounds
         }
 
         const section = sections[index];
         section.scrollIntoView({
-            behavior: 'smooth',
+            behavior,
             block: 'start'
         });
 
         // Show visual feedback
-        showSwipeFeedback(index > currentSectionIndex ? 'next' : 'prev');
+        showSwipeFeedback(direction);
     }
 
     function showSwipeFeedback(direction) {
@@ -83,6 +80,7 @@ export function initSwipeGestures() {
             feedback = document.createElement('div');
             feedback.id = 'swipe-feedback';
             feedback.className = 'swipe-feedback';
+            feedback.setAttribute('aria-hidden', 'true');
             document.body.appendChild(feedback);
         }
 
@@ -107,8 +105,10 @@ export function initSwipeGestures() {
         let modalTouchStartY = 0;
 
         modal.addEventListener('touchstart', (e) => {
-            // Only track if touching the modal content, not backdrop
-            if (e.target === modal || e.target.classList.contains('contact-modal-content')) {
+            // Only track the modal content or backdrop, and only when the form is
+            // scrolled to the top, so scrolling back up doesn't close it
+            const content = modal.querySelector('.contact-modal-content');
+            if ((e.target === modal || e.target === content) && content.scrollTop === 0) {
                 modalTouchStartY = e.changedTouches[0].screenY;
             }
         }, { passive: true });
