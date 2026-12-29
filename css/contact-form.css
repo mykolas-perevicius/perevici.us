@@ -136,7 +136,30 @@
     color: var(--muted);
 }
 
+.contact-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.contact-form-copy {
+    background: none;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.5rem;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.3s ease;
+}
+
+.contact-form-copy:hover {
+    border-color: var(--accent-text);
+}
+
 .contact-form-submit {
+    flex: 1 1 auto;
     background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
     border: none;
     border-radius: 8px;
@@ -183,11 +206,19 @@
 }
 
 .form-status {
+    overflow-wrap: anywhere;
     padding: 1rem;
     border-radius: 8px;
     text-align: center;
     font-weight: 500;
     display: none;
+}
+
+.form-status.info {
+    background: var(--chip-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    display: block;
 }
 
 .form-status.success {

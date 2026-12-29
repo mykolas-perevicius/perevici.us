@@ -521,10 +521,10 @@
                     <textarea id="message" name="message" rows="6" required placeholder="Tell me about your project or idea..."></textarea>
                 </div>
 
-                <button type="submit" class="contact-form-submit">
-                    <span class="submit-text">Send Message</span>
-                    <span class="submit-loading hidden">Sending...</span>
-                </button>
+                <div class="contact-form-actions">
+                    <button type="submit" class="contact-form-submit">Send Message</button>
+                    <button type="button" class="contact-form-copy" id="copyContactMessage">Copy message</button>
+                </div>
 
                 <div class="form-status" id="formStatus" role="status"></div>
             </form>

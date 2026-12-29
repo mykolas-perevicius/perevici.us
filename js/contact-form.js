@@ -1,12 +1,15 @@
 // Contact Form Module
 import { holdFocus } from './overlay.js';
 
+const CONTACT_EMAIL = 'Perevicius.Mykolas@gmail.com';
+
 export function initContactForm() {
     const modal = document.getElementById('contactModal');
     const openBtn = document.getElementById('openContactForm');
     const closeBtn = document.getElementById('closeContactForm');
     const form = document.getElementById('contactForm');
     const formStatus = document.getElementById('formStatus');
+    const copyBtn = document.getElementById('copyContactMessage');
 
     if (!modal || !openBtn || !closeBtn || !form) return;
 
@@ -15,6 +18,7 @@ export function initContactForm() {
     // Open modal
     openBtn.addEventListener('click', () => {
         if (modal.classList.contains('active')) return;
+        setStatus('', '');
         modal.classList.add('active');
         releaseFocus = holdFocus(modal.querySelector('.contact-modal-content'), openBtn);
         document.body.style.overflow = 'hidden';
@@ -45,60 +49,36 @@ export function initContactForm() {
         }
     });
 
-    // Handle form submission
-    form.addEventListener('submit', async (e) => {
+    function setStatus(kind, text) {
+        if (!formStatus) return;
+        formStatus.className = kind ? `form-status ${kind}` : 'form-status';
+        formStatus.textContent = text;
+    }
+
+    function messageBody() {
+        return `Name: ${form.name.value}\nEmail: ${form.email.value}\n\nMessage:\n${form.message.value}`;
+    }
+
+    // Hand the message to the visitor's email app. The page can't tell whether one
+    // opened, so the text stays in the form and the status says what to do if not.
+    form.addEventListener('submit', (e) => {
         e.preventDefault();
+        window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(form.subject.value)}&body=${encodeURIComponent(messageBody())}`;
+        setStatus('info', `Your email app should open with this message, ready to send. If it doesn't, copy the message and email it to ${CONTACT_EMAIL}.`);
+    });
 
-        const submitBtn = form.querySelector('.contact-form-submit');
-        const submitText = submitBtn.querySelector('.submit-text');
-        const submitLoading = submitBtn.querySelector('.submit-loading');
+    copyBtn?.addEventListener('click', async () => {
+        if (!form.message.reportValidity()) return;
 
-        // Get form data
-        const formData = {
-            name: form.name.value,
-            email: form.email.value,
-            subject: form.subject.value,
-            message: form.message.value
-        };
-
-        // Disable submit button
-        submitBtn.disabled = true;
-        submitText.style.display = 'none';
-        submitLoading.style.display = 'inline';
-        formStatus.style.display = 'none';
-
+        const text = `To: ${CONTACT_EMAIL}\nSubject: ${form.subject.value}\n\n${messageBody()}`;
         try {
-            // Create mailto link with form data
-            const mailto = `mailto:Perevicius.Mykolas@gmail.com?subject=${encodeURIComponent(formData.subject)}&body=${encodeURIComponent(
-                `Name: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`
-            )}`;
-
-            // Open mailto (fallback method)
-            window.location.href = mailto;
-
-            // Show success message
-            formStatus.className = 'form-status success';
-            formStatus.textContent = 'Email client opened! Your message has been prepared.';
-            formStatus.style.display = 'block';
-
-            // Reset form
-            form.reset();
-
-            // Close modal after 2 seconds
-            setTimeout(() => {
-                closeModal();
-                formStatus.style.display = 'none';
-            }, 2000);
-
-        } catch (error) {
-            console.error('Form submission error:', error);
-            formStatus.className = 'form-status error';
-            formStatus.textContent = 'Something went wrong. Please try again or email directly at Perevicius.Mykolas@gmail.com';
-            formStatus.style.display = 'block';
-        } finally {
-            submitBtn.disabled = false;
-            submitText.style.display = 'inline';
-            submitLoading.style.display = 'none';
+            await navigator.clipboard.writeText(text);
+            setStatus('success', `Message copied. Paste it into an email to ${CONTACT_EMAIL}.`);
+        } catch {
+            // No clipboard access: select the text so that it can be copied by hand
+            form.message.focus();
+            form.message.select();
+            setStatus('error', `Couldn't copy automatically. Your message is selected: copy it and email it to ${CONTACT_EMAIL}.`);
         }
     });
 }
