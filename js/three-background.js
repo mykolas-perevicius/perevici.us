@@ -1,8 +1,33 @@
 // Three.js 3D Background Module
-export function initThreeBackground() {
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
+
+// Decorative only: skip the download entirely when reduced motion is requested,
+// and carry on without it when the CDN or WebGL is unavailable.
+export async function initThreeBackground() {
     const canvas = document.getElementById('threejsBackground');
     if (!canvas) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+    try {
+        await loadThree();
+        startBackground(canvas, window.THREE);
+    } catch (error) {
+        console.warn('Background animation unavailable:', error.message);
+    }
+}
+
+function loadThree() {
+    if (window.THREE) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = THREE_URL;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('could not load Three.js'));
+        document.head.appendChild(script);
+    });
+}
+
+function startBackground(canvas, THREE) {
     // Section-based opacity targets for depth effect
     const SECTION_OPACITY = {
         hero: 1.0,       // 100% - full vibrancy at top

@@ -45,6 +45,9 @@ function initTypingAnimation() {
         'Production Shipper'
     ];
 
+    // Leave the static role from the HTML in place when reduced motion is requested
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     let roleIndex = 0;
     let charIndex = 0;
     let isDeleting = false;
