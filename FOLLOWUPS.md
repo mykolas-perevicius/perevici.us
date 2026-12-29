@@ -5,7 +5,8 @@ The three "Dead code from ..." sections that lived here previously have all been
 and removed from this file. Items below are still open.
 
 Resolved 2026-12-29 and removed: missing `og:image` tags, `requestIdleCallback` fallback,
-Three.js under reduced motion, terminal project listing, stocksandoptions.org repo link
+Three.js under reduced motion, background cost per frame, small accent text in the light theme,
+resume typing time, terminal project listing, stocksandoptions.org repo link
 (the `Stimulator` spelling is the real repo name).
 
 ---
@@ -38,14 +39,12 @@ They could leak into search results or PR descriptions.
 
 ## Build / runtime concerns
 
-- **Contact form relies on `mailto:`** — with no mail app set up, nothing opens, yet the form says it did and then clears the message.
-  - *Severity:* medium. *Suggested fix:* keep the text and offer to copy it, or send through a form service.
-- **Resume window types the whole document out** — over a minute and a half before the last line appears, and "Download PDF" only shows "coming soon".
-  - *Severity:* medium. *Suggested fix:* finish instantly on click or key press, and add a real PDF.
-- **`three-background.js` compares every particle pair each frame** — about 500,000 checks per frame, on phones too.
-  - *Severity:* medium. *Suggested fix:* fewer particles and no connecting lines on small screens; stop the loop at zero opacity.
-- **Accent color on light backgrounds** — `--primary-color` (#00d4ff) is used for small text in the light theme at under 2:1 contrast.
-  - *Severity:* medium (a11y). *Suggested fix:* a separate, darker text accent for `[data-theme="light"]`.
+- **Contact form relies on `mailto:`** — the text now stays and can be copied, but nothing is sent from the page itself.
+  - *Severity:* low. *Suggested fix:* send through a form service.
+- **"Download PDF" in the resume window** — only shows "coming soon".
+  - *Severity:* medium. *Suggested fix:* add a real PDF.
+- **Bright accent still used for large text and focus rings in the light theme** — the name and "Get In Touch" gradients and the focus outline use `--primary-color` at about 1.7:1 (3:1 is the minimum for these).
+  - *Severity:* medium (a11y). *Suggested fix:* darker gradient stops and a focus color for `[data-theme="light"]`.
 - **`CLAUDE.md` describes a removed metrics pipeline** — `metrics.js`, `metrics.json`, `scripts/build-metrics.ts` and `xp-window.js` no longer exist.
   - *Severity:* low. *Suggested fix:* prune those sections.
 
