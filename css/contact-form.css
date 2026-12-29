@@ -54,7 +54,7 @@
 .contact-modal-content h2 {
     margin: 0 0 0.5rem 0;
     font-size: 2rem;
-    background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+    background: linear-gradient(135deg, var(--heading-from), var(--heading-to));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -126,8 +126,8 @@
 
 .form-group input:focus,
 .form-group textarea:focus {
-    outline: none;
-    border-color: var(--primary-color);
+    outline-offset: -2px; /* over the border, not around it */
+    border-color: var(--focus-ring);
     box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.1);
 }
 

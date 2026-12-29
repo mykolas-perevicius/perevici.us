@@ -30,11 +30,6 @@
     border-color: var(--primary-color);
 }
 
-.hint-chip:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-}
-
 .hint-chip svg {
     width: 14px;
     height: 14px;
@@ -189,7 +184,7 @@
     font-family: var(--font-mono);
     font-size: 1.5rem;
     font-weight: 700;
-    background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+    background: linear-gradient(135deg, var(--heading-from), var(--heading-to));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -500,6 +495,11 @@
     --link-hover: #00ff00 !important;
     --success-text: #00ff00 !important;
     --error-text: #00ff00 !important;
+    --link: #00ff00 !important;
+    --chip-bg: #000000 !important;
+    --chip-text: #00ff00 !important;
+    --heading-from: #00ff00 !important;
+    --heading-to: #00ff00 !important;
     --glass-bg: transparent !important;
     --glass-border: #00ff00 !important;
 }
@@ -649,7 +649,7 @@
 }
 
 .resume-widget:focus-visible {
-    outline: 3px solid var(--accent-color);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 4px;
 }
 

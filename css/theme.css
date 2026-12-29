@@ -20,7 +20,13 @@
     --link-hover: var(--accent-color);
     --success-text: var(--success);
     --error-text: #ef4444;
-    --pulse-low: 0.7;
+    --pulse-low: 0.85;
+    --focus-ring: var(--accent-text);
+
+    /* Gradients that fill large text */
+    --heading-from: var(--primary-color);
+    --heading-to: var(--accent-color);
+    --heading-spark: #ff00ff;
 
     /* Apple Liquid Glass System - Dark Mode
        In dark environments, glass catches subtle ambient light.
@@ -66,7 +72,9 @@
     --link-hover: var(--accent-text);
     --success-text: #065F46;
     --error-text: #B91C1C;
-    --pulse-low: 0.85;
+    --heading-from: #0E6A82;
+    --heading-to: #0F766E;
+    --heading-spark: #C026D3;
 
     /* Apple Liquid Glass System - Light Mode
        In bright environments, glass reflects MORE ambient light from above.
@@ -156,17 +164,11 @@ a:hover {
 
 /* Focus states for accessibility */
 *:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
 /* Containers that only receive focus from script (open overlays) */
 [tabindex="-1"]:focus-visible {
     outline: none;
-}
-
-button:focus-visible,
-a:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
 }

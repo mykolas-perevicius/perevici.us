@@ -24,9 +24,9 @@
   margin-bottom: 1rem;
   background: linear-gradient(92deg,
     var(--text) 0%,
-    var(--primary-color) 45%,
-    #ff00ff 55%,
-    var(--primary-color) 65%,
+    var(--heading-from) 45%,
+    var(--heading-spark) 55%,
+    var(--heading-from) 65%,
     var(--text) 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
@@ -41,6 +41,11 @@
           drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
   animation: heroShift 8s ease-in-out infinite, heroGlitch 4s linear infinite;
   position: relative;
+}
+
+/* The shadow is painted over the gradient, and on a light page it only smudges it */
+[data-theme="light"] .hero-name {
+  text-shadow: none;
 }
 
 @keyframes heroShift {
