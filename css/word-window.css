@@ -357,8 +357,13 @@ html.word-modal-open body {
 
 .word-status-page,
 .word-status-pos,
-.word-status-words {
+.word-status-words,
+.word-status-hint {
     padding: 2px 4px;
+}
+
+.word-status-hint {
+    margin-left: auto;
 }
 
 /* Dialogs */

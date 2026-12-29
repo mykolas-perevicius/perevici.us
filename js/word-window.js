@@ -1,5 +1,5 @@
 // Windows XP Word Resume Window
-import { startTypingAnimation, stopTypingAnimation } from './word-typing.js';
+import { startTypingAnimation, finishTypingAnimation, stopTypingAnimation } from './word-typing.js';
 import { initWordEasterEggs } from './word-easter-eggs.js';
 import { holdFocus } from './overlay.js';
 
@@ -11,6 +11,7 @@ let viewportHandler = null;
 let viewportTarget = null;
 let scrollPositionY = 0;
 let typingTimer = null;
+let finishRequested = false;
 let releaseFocus = null;
 let resumeTouchStart = null;
 
@@ -119,13 +120,46 @@ async function openWordWindow() {
     releaseFocus = holdFocus(overlay.querySelector('.word-window'), document.querySelector('.resume-widget'));
 
     // Small delay then start typing
+    const stopListening = finishTypingOnInput(overlay);
     typingTimer = setTimeout(() => {
         const contentArea = overlay.querySelector('.word-document-content');
-        startTypingAnimation(resumeData, contentArea, { instant: prefersReducedMotion });
+        startTypingAnimation(resumeData, contentArea, {
+            instant: prefersReducedMotion || finishRequested,
+            onDone: stopListening
+        });
     }, 500);
 
     // Initialize easter eggs
     initWordEasterEggs(overlay);
+}
+
+// Any click or key press in the window skips the rest of the typing.
+// Returns a function that stops listening and takes the hint away.
+function finishTypingOnInput(overlay) {
+    finishRequested = false;
+
+    const finish = () => {
+        finishRequested = true;
+        finishTypingAnimation();
+    };
+    const onKeydown = (e) => {
+        if (!overlay.isConnected) {
+            stopListening();
+            return;
+        }
+        // Tab, Escape and modifiers have their own jobs; a held key may still be the one that opened the window
+        if (e.repeat || ['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+        finish();
+    };
+    const stopListening = () => {
+        overlay.removeEventListener('click', finish);
+        document.removeEventListener('keydown', onKeydown);
+        overlay.querySelector('.word-status-hint')?.remove();
+    };
+
+    overlay.addEventListener('click', finish);
+    document.addEventListener('keydown', onKeydown);
+    return stopListening;
 }
 
 // iOS Safari scroll lock helpers
@@ -237,6 +271,7 @@ function createWordOverlay() {
                 <span class="word-status-page">Page 1 of 2</span>
                 <span class="word-status-pos">Ln 1, Col 1</span>
                 <span class="word-status-words">0 words</span>
+                <span class="word-status-hint">Click or press any key to show it all</span>
             </div>
         </div>
     `;

@@ -14,6 +14,11 @@ export function stopTypingAnimation() {
     activeEngine = null;
 }
 
+// Puts the rest of the resume on the page at once
+export function finishTypingAnimation() {
+    activeEngine?.finish();
+}
+
 class TypingEngine {
     constructor(resumeData, targetElement, options = {}) {
         this.data = resumeData;
@@ -24,6 +29,8 @@ class TypingEngine {
         this.stopped = false;
         this.currentElement = null;
         this.instant = Boolean(options.instant);
+        this.onDone = options.onDone;
+        this.skipSleep = null;
 
         this.cursor = document.createElement('span');
         this.cursor.className = 'word-cursor';
@@ -51,9 +58,13 @@ class TypingEngine {
             }
         }
 
-        if (!this.instant) {
-            this.cursor.remove();
-        }
+        this.cursor.remove();
+        this.onDone?.();
+    }
+
+    finish() {
+        this.instant = true;
+        this.skipSleep?.();
     }
 
     async typeHeader() {
@@ -233,6 +244,15 @@ class TypingEngine {
         }
 
         for (let i = 0; i < text.length; i++) {
+            if (this.instant) {
+                // Finished early: add what is left of this piece in one go
+                const rest = text.slice(i);
+                element.insertBefore(document.createTextNode(rest), this.cursor);
+                this.wordCount += rest.split(' ').length - 1;
+                this.col += rest.length;
+                break;
+            }
+
             const char = text[i];
 
             const textNode = document.createTextNode(char);
@@ -269,8 +289,14 @@ class TypingEngine {
 
     sleep(ms) {
         // A stopped engine never resumes, so its loop ends here
-        return new Promise(resolve => setTimeout(() => {
-            if (!this.stopped) resolve();
-        }, ms));
+        return new Promise(resolve => {
+            const wake = () => {
+                clearTimeout(timer);
+                this.skipSleep = null;
+                if (!this.stopped) resolve();
+            };
+            const timer = setTimeout(wake, ms);
+            this.skipSleep = wake;
+        });
     }
 }
