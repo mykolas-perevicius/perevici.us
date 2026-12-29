@@ -1,6 +1,12 @@
 // Three.js 3D Background Module
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
 
+const PARTICLE_COUNT = 1000;
+const SMALL_SCREEN_PARTICLE_COUNT = 200; // drawn without lines
+const HALF_EXTENT = 10;    // particles drift inside a cube from -10 to 10
+const LINE_DISTANCE = 2;   // particles closer than this are joined by a line
+const MAX_LINES = 4000;    // about twice what 1000 particles usually need
+
 // Decorative only: skip the download entirely when reduced motion is requested,
 // and carry on without it when the CDN or WebGL is unavailable.
 export async function initThreeBackground() {
@@ -27,7 +33,67 @@ function loadThree() {
     });
 }
 
+// Sorts particles into cells as wide as the line distance, so each one is only
+// compared with those in its own and the neighboring cells, not with all others.
+function createLineFinder(particleCount) {
+    const size = Math.ceil((HALF_EXTENT * 2) / LINE_DISTANCE);
+    const newestInCell = new Int16Array(size ** 3);
+    const nextInCell = new Int16Array(particleCount);
+    // Particles overshoot the cube slightly before they bounce, hence the clamp
+    const cellOf = (value) =>
+        Math.min(size - 1, Math.max(0, Math.floor((value + HALF_EXTENT) / LINE_DISTANCE)));
+
+    // Writes the end points of each line into `out` and returns the number of lines
+    return function findLines(positions, out) {
+        const maxLines = out.length / 6;
+        let lines = 0;
+        newestInCell.fill(-1);
+
+        for (let i = 0; i < particleCount; i++) {
+            const x = positions[i * 3];
+            const y = positions[i * 3 + 1];
+            const z = positions[i * 3 + 2];
+            const cx = cellOf(x);
+            const cy = cellOf(y);
+            const cz = cellOf(z);
+
+            for (let gx = Math.max(0, cx - 1); gx <= Math.min(size - 1, cx + 1); gx++) {
+                for (let gy = Math.max(0, cy - 1); gy <= Math.min(size - 1, cy + 1); gy++) {
+                    for (let gz = Math.max(0, cz - 1); gz <= Math.min(size - 1, cz + 1); gz++) {
+                        // Cells hold only earlier particles, so each pair comes up once
+                        let j = newestInCell[(gx * size + gy) * size + gz];
+                        for (; j !== -1; j = nextInCell[j]) {
+                            const dx = x - positions[j * 3];
+                            const dy = y - positions[j * 3 + 1];
+                            const dz = z - positions[j * 3 + 2];
+                            if (dx * dx + dy * dy + dz * dz >= LINE_DISTANCE * LINE_DISTANCE) continue;
+                            if (lines === maxLines) return lines;
+
+                            const o = lines * 6;
+                            out[o] = x;
+                            out[o + 1] = y;
+                            out[o + 2] = z;
+                            out[o + 3] = positions[j * 3];
+                            out[o + 4] = positions[j * 3 + 1];
+                            out[o + 5] = positions[j * 3 + 2];
+                            lines++;
+                        }
+                    }
+                }
+            }
+
+            const cell = (cx * size + cy) * size + cz;
+            nextInCell[i] = newestInCell[cell];
+            newestInCell[cell] = i;
+        }
+        return lines;
+    };
+}
+
 function startBackground(canvas, THREE) {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const smallScreen = window.matchMedia('(max-width: 768px)');
+
     // Section-based opacity targets for depth effect
     const SECTION_OPACITY = {
         hero: 1.0,       // 100% - full vibrancy at top
@@ -55,7 +121,7 @@ function startBackground(canvas, THREE) {
     camera.position.z = 5;
 
     // Create particle system
-    const particleCount = 1000;
+    const particleCount = PARTICLE_COUNT;
     const particles = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const velocities = new Float32Array(particleCount * 3);
@@ -106,8 +172,25 @@ function startBackground(canvas, THREE) {
         transparent: true,
         opacity: 0.15
     });
+    // One buffer for all frames; only the part in use is drawn
+    const linePositions = new Float32Array(MAX_LINES * 6);
+    const lineAttribute = new THREE.BufferAttribute(linePositions, 3);
+    lineAttribute.setUsage(THREE.DynamicDrawUsage);
+    lineGeometry.setAttribute('position', lineAttribute);
     const lineSegments = new THREE.LineSegments(lineGeometry, lineMaterial);
+    lineSegments.frustumCulled = false;
     scene.add(lineSegments);
+    const findLines = createLineFinder(particleCount);
+
+    // Far fewer particles and no lines on small screens
+    let activeCount = particleCount;
+    function applyScreenSize() {
+        activeCount = smallScreen.matches ? SMALL_SCREEN_PARTICLE_COUNT : particleCount;
+        particles.setDrawRange(0, activeCount);
+        lineSegments.visible = !smallScreen.matches;
+    }
+    applyScreenSize();
+    smallScreen.addEventListener?.('change', applyScreenSize);
 
     // Animation loop
     let mouseX = 0;
@@ -115,14 +198,31 @@ function startBackground(canvas, THREE) {
     let targetRotationX = 0;
     let targetRotationY = 0;
 
+    // The loop runs only while there is something to see
+    let frameId = null;
+    let canvasShown = true;
+
+    function shouldRun() {
+        const fadedOut = targetOpacity === 0 && currentOpacity === 0;
+        return !document.hidden && canvasShown && !reducedMotion.matches && !fadedOut;
+    }
+
+    function updateLoop() {
+        if (shouldRun()) {
+            if (frameId === null) frameId = requestAnimationFrame(animate);
+        } else if (frameId !== null) {
+            cancelAnimationFrame(frameId);
+            frameId = null;
+        }
+    }
+
     function animate() {
-        requestAnimationFrame(animate);
+        frameId = null;
 
         const positions = particleSystem.geometry.attributes.position.array;
-        const linePositions = [];
 
         // Update particle positions
-        for (let i = 0; i < particleCount; i++) {
+        for (let i = 0; i < activeCount; i++) {
             positions[i * 3] += velocities[i * 3];
             positions[i * 3 + 1] += velocities[i * 3 + 1];
             positions[i * 3 + 2] += velocities[i * 3 + 2];
@@ -134,24 +234,12 @@ function startBackground(canvas, THREE) {
         }
 
         // Draw lines between nearby particles
-        for (let i = 0; i < particleCount; i++) {
-            for (let j = i + 1; j < particleCount; j++) {
-                const dx = positions[i * 3] - positions[j * 3];
-                const dy = positions[i * 3 + 1] - positions[j * 3 + 1];
-                const dz = positions[i * 3 + 2] - positions[j * 3 + 2];
-                const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-                if (distance < 2) {
-                    linePositions.push(
-                        positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2],
-                        positions[j * 3], positions[j * 3 + 1], positions[j * 3 + 2]
-                    );
-                }
-            }
+        if (lineSegments.visible) {
+            lineGeometry.setDrawRange(0, findLines(positions, linePositions) * 2);
+            lineAttribute.needsUpdate = true;
         }
 
         particleSystem.geometry.attributes.position.needsUpdate = true;
-        lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
 
         // Smooth camera rotation based on mouse
         targetRotationX += (mouseY * 0.001 - targetRotationX) * 0.05;
@@ -170,10 +258,17 @@ function startBackground(canvas, THREE) {
         currentOpacity += (targetOpacity - currentOpacity) * 0.1;
         currentLineOpacity += (targetLineOpacity - currentLineOpacity) * 0.1;
 
+        // Finish the fade, so that the last frame before the loop stops is blank
+        if (targetOpacity === 0 && currentOpacity < 0.005) {
+            currentOpacity = 0;
+            currentLineOpacity = 0;
+        }
+
         particleMaterial.opacity = currentOpacity * 0.6; // Base opacity was 0.6
         lineMaterial.opacity = currentLineOpacity;
 
         renderer.render(scene, camera);
+        updateLoop();
     }
 
     // Mouse interaction
@@ -221,6 +316,7 @@ function startBackground(canvas, THREE) {
             targetOpacity = SECTION_OPACITY.footer;
             targetLineOpacity = 0;
         }
+        updateLoop();
     }
 
     // Throttled scroll handler for depth-aware opacity
@@ -280,5 +376,15 @@ function startBackground(canvas, THREE) {
         attributeFilter: ['data-theme']
     });
 
-    animate();
+    document.addEventListener('visibilitychange', updateLoop);
+    reducedMotion.addEventListener?.('change', updateLoop);
+    if ('IntersectionObserver' in window) {
+        // Reports the canvas as gone while MS-DOS mode hides it
+        new IntersectionObserver((entries) => {
+            canvasShown = entries[entries.length - 1].isIntersecting;
+            updateLoop();
+        }).observe(canvas);
+    }
+
+    updateLoop();
 }
