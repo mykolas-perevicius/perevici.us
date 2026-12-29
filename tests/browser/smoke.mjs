@@ -304,12 +304,12 @@ async function checkWindowButtons(page, { phone }) {
     check(!await pageLocked(), `the page stays locked after Minimize (${how})`);
     await checkWidth(page, 'page with the resume minimized');
     await checkContrast(page, '.word-taskbar-btn', 'the taskbar button');
-    const rings = await page.evaluate(() => window.__focusRingProblems('.word-taskbar-btn'));
-    for (const ring of rings) check(false, ring);
     const box = await taskbar.boundingBox();
     check(box.height >= 40 && box.x >= 0, 'the taskbar button is too small or off the screen');
     await page.keyboard.press('Escape');
     check(await overlay.count() === 1, 'Escape closes the minimized resume');
+    const rings = await page.evaluate(() => window.__focusRingProblems('.word-taskbar-btn'));
+    for (const ring of rings) check(false, ring);
 
     if (how === 'keyboard') await page.keyboard.press('Enter');
     else if (phone) await taskbar.tap(); else await taskbar.click();
@@ -324,7 +324,8 @@ async function checkWindowButtons(page, { phone }) {
   check(await overlay.count() === 1 && await overlay.isVisible(), 'the resume button does not restore the minimized window');
 
   const maximize = page.locator('.word-maximize');
-  await page.waitForTimeout(400); // the opening animation scales the window
+  // The opening animation scales the window
+  await page.evaluate(() => document.querySelector('.word-window').getAnimations().forEach((a) => a.finish()));
   const fills = () => page.evaluate(() => {
     const box = document.querySelector('.word-window').getBoundingClientRect();
     return Math.abs(box.width - innerWidth) < 2 && Math.abs(box.height - innerHeight) < 2;
