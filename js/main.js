@@ -138,8 +138,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     onIdle(() => {
         Promise.all([
             import('./shortcuts.js').then(m => m.initShortcuts()),
-            import('./swipe-gestures.js').then(m => m.initSwipeGestures()),
-            import('./project-cards.js').then(m => m.initProjectCards())
+            import('./swipe-gestures.js').then(m => m.initSwipeGestures())
         ]);
     });
 

@@ -141,90 +141,6 @@ section {
     background: linear-gradient(90deg, var(--primary-color), var(--accent-color));
 }
 
-/* Glass Card Component - Apple Liquid Glass */
-.glass-card {
-    position: relative;
-    background: var(--glass-bg);
-    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-    border-radius: 20px;
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow), var(--glass-refraction);
-    padding: 1.5rem;
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-}
-
-/* Top specular highlight - simulates light from above */
-.glass-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 5%;
-    right: 5%;
-    height: 2px;
-    background: var(--glass-highlight-top);
-    border-radius: 20px 20px 0 0;
-    pointer-events: none;
-    z-index: 1;
-}
-
-/* Edge refraction effect - light catching edges */
-.glass-card::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    border-radius: 20px;
-    background: var(--glass-highlight-edge);
-    opacity: 0.5;
-    pointer-events: none;
-    z-index: 0;
-}
-
-/* Light mode enhanced glass - brighter reflections */
-[data-theme="light"] .glass-card {
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
-}
-
-[data-theme="light"] .glass-card::before {
-    height: 3px;
-    background: linear-gradient(180deg,
-        rgba(255, 255, 255, 1) 0%,
-        rgba(255, 255, 255, 0.6) 50%,
-        transparent 100%);
-}
-
-[data-theme="light"] .glass-card::after {
-    background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.8) 0%,
-        rgba(200, 220, 255, 0.2) 30%,
-        transparent 70%);
-    opacity: 1;
-}
-
-[data-theme="light"] .glass-card:hover {
-    box-shadow:
-        0 8px 32px rgba(0, 0, 0, 0.12),
-        0 2px 8px rgba(0, 0, 0, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 1);
-}
-
-.glass-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--glass-shadow), var(--glass-refraction), 0 12px 40px rgba(0, 0, 0, 0.2);
-}
-
-/* Fallback for browsers without backdrop-filter */
-@supports not (backdrop-filter: blur(24px)) {
-    .glass-card {
-        background: var(--bg-elev);
-    }
-}
-
 /* Timeline - Glass Aesthetic */
 .timeline {
     position: relative;
@@ -344,7 +260,7 @@ section {
     overflow: hidden;
 }
 
-/* Featured project card (first one - Distributed AlexNet) */
+/* Featured project card (the first one) */
 .project-card.featured {
     grid-column: span 2;
     background: linear-gradient(135deg,
@@ -374,20 +290,6 @@ section {
     transform: translateY(-8px);
     box-shadow: var(--glass-shadow), 0 16px 48px rgba(0, 0, 0, 0.2);
     border-color: var(--primary-color);
-}
-
-/* In Progress badge */
-.project-badge {
-    display: inline-block;
-    padding: 0.25rem 0.75rem;
-    background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.2));
-    border: 1px solid rgba(251, 191, 36, 0.5);
-    border-radius: 1rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #fbbf24;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
 }
 
 @supports not (backdrop-filter: blur(24px)) {
@@ -693,13 +595,4 @@ img {
     max-width: 100%;
     height: auto;
     display: block;
-}
-
-/* Picture element support */
-picture {
-    display: block;
-}
-
-picture img {
-    width: 100%;
 }

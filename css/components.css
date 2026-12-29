@@ -527,7 +527,6 @@
     filter: none !important;
 }
 
-[data-dos-mode="true"] .glass-card,
 [data-dos-mode="true"] .project-card {
     background: #000 !important;
     border: 2px solid #0f0 !important;
@@ -535,8 +534,6 @@
     box-shadow: 0 0 10px rgba(0, 255, 0, 0.3) !important;
 }
 
-[data-dos-mode="true"] .glass-card::before,
-[data-dos-mode="true"] .glass-card::after,
 [data-dos-mode="true"] .project-card::before {
     display: none !important;
 }
@@ -720,17 +717,6 @@
 .project-preview:hover {
     border-color: var(--primary-color);
     box-shadow: 0 8px 24px rgba(0, 212, 255, 0.15);
-}
-
-/* Project Video Demos */
-.project-demo {
-    margin: 1rem 0;
-}
-
-.project-demo video {
-    width: 100%;
-    border-radius: 12px;
-    border: 1px solid var(--glass-border);
 }
 
 @media (prefers-reduced-motion: reduce) {
