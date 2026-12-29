@@ -32,10 +32,11 @@ const VIEWPORTS = {
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
 };
 
-async function open(options, path = '') {
+async function open(options, path = '', initScript = null) {
   const context = await browser.newContext(options);
   if (engine === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.addInitScript(installPageChecks);
+  if (initScript) await context.addInitScript(initScript);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', (error) => problems.push(`${where}: page error: ${error.message}`));
@@ -359,6 +360,67 @@ async function checkFirstPaint() {
   await early.close();
 }
 
+// The background fades out where it can no longer be seen, whatever the screen's height
+// and however short the project filter makes the page
+async function checkBackgroundStops() {
+  const tall = { viewport: { width: 1280, height: 1800 } };
+  for (const [name, options] of Object.entries({ ...VIEWPORTS, tall })) {
+    where = `${name} background`;
+    const { context, page } = await open({ ...options, colorScheme: 'dark' });
+    await page.waitForFunction(() => window.__draws > 0, null, { timeout: 15000 });
+    for (const filter of [null, '.filter-chip:nth-child(2)']) {
+      if (filter) await page.locator(filter).click();
+      const frames = await page.evaluate(async () => {
+        const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        // Count frames and not time: software rendering can be slow
+        let drawn = 0;
+        for (let still = 0, i = 0; still < 20 && i < 200; i++) {
+          const before = window.__draws;
+          await nextFrame();
+          if (window.__draws === before) still++;
+          else { still = 0; drawn++; }
+        }
+        return drawn;
+      });
+      check(frames < 100, `the background keeps drawing at the end of the ${filter ? 'filtered ' : ''}page (${frames} frames)`);
+      notes.push(`${where}: ${frames} frames drawn at the end of the ${filter ? 'filtered ' : ''}page`);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      const before = await page.evaluate(() => window.__draws);
+      await page.waitForFunction((n) => window.__draws > n, before, { timeout: 15000 })
+        .catch(() => check(false, 'the background does not come back at the top of the page'));
+    }
+    await context.close();
+  }
+}
+
+// Everything must keep working, for this visit, when the browser blocks storage
+async function checkBlockedStorage() {
+  where = 'storage blocked';
+  const { context, page } = await open({ ...VIEWPORTS.desktop, colorScheme: 'dark', reducedMotion: 'reduce' }, '', () => {
+    for (const name of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, name, { get() { throw new DOMException('Storage is blocked', 'SecurityError'); } });
+    }
+  });
+  await page.waitForTimeout(1500);
+  const root = () => page.evaluate(() => ({ ...document.documentElement.dataset }));
+  const toggle = page.locator('#themeToggle');
+  for (const [now, next] of [['light', 'dark'], ['dark', 'light']]) {
+    await toggle.click();
+    check((await root()).theme === now, `theme toggle does not switch to ${now}`);
+    const label = await toggle.getAttribute('aria-label');
+    check(label === `Switch to ${next} mode`, `theme toggle is named "${label}" in the ${now} theme`);
+  }
+  const dos = page.locator('#dosModeToggle');
+  await dos.click();
+  check((await root()).dosMode === 'true', 'the DOS button does nothing');
+  check(await dos.textContent() === 'EXIT', 'the DOS button does not offer a way out');
+  await page.waitForTimeout(3500); // the start-up screen covers the button
+  await dos.click();
+  check((await root()).dosMode === undefined, 'MS-DOS mode cannot be left');
+  await context.close();
+}
+
 async function measureWeight(name, options) {
   where = `${name} weight`;
   const context = await browser.newContext({ ...options, colorScheme: 'dark' });
@@ -436,6 +498,8 @@ await step('widths', async () => {
 });
 
 await step('first paint', checkFirstPaint);
+await step('background', checkBackgroundStops);
+await step('storage', checkBlockedStorage);
 if (engine === 'chromium') {
   for (const [name, options] of Object.entries(VIEWPORTS)) await step('weight', () => measureWeight(name, options));
 }
