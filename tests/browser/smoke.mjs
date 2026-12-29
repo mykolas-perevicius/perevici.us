@@ -262,6 +262,8 @@ async function checkResume(page, { phone, reduced }) {
     check(reached, 'the paper clip\'s button cannot be reached by keyboard');
   }
 
+  await checkWindowButtons(page, { phone });
+
   // Printing gives the whole resume and nothing else
   await page.emulateMedia({ media: 'print' });
   const print = await page.evaluate(() => {
@@ -283,6 +285,66 @@ async function checkResume(page, { phone, reduced }) {
 
   await page.keyboard.press('Escape');
   await overlay.waitFor({ state: 'detached' });
+}
+
+// Minimize leaves a taskbar button that brings the window back as it was; Maximize fills the screen
+async function checkWindowButtons(page, { phone }) {
+  const overlay = page.locator('.word-modal-overlay');
+  const doc = page.locator('.word-document');
+  const taskbar = page.locator('.word-taskbar-btn');
+  const place = await doc.evaluate((el) => { el.scrollTop = 300; return el.scrollTop; });
+  const pageLocked = () => page.evaluate(() => getComputedStyle(document.body).position === 'fixed');
+
+  for (const how of ['press', 'keyboard']) {
+    const minimize = page.locator('.word-minimize');
+    if (how === 'keyboard') { await minimize.focus(); await page.keyboard.press('Enter'); }
+    else if (phone) await minimize.tap(); else await minimize.click();
+    check(!await overlay.isVisible(), `Minimize (${how}) leaves the resume window open`);
+    check(await taskbar.count() === 1 && await activeIn(page, '.word-taskbar-btn'), `focus is lost after Minimize (${how})`);
+    check(!await pageLocked(), `the page stays locked after Minimize (${how})`);
+    await checkWidth(page, 'page with the resume minimized');
+    await checkContrast(page, '.word-taskbar-btn', 'the taskbar button');
+    const rings = await page.evaluate(() => window.__focusRingProblems('.word-taskbar-btn'));
+    for (const ring of rings) check(false, ring);
+    const box = await taskbar.boundingBox();
+    check(box.height >= 40 && box.x >= 0, 'the taskbar button is too small or off the screen');
+    await page.keyboard.press('Escape');
+    check(await overlay.count() === 1, 'Escape closes the minimized resume');
+
+    if (how === 'keyboard') await page.keyboard.press('Enter');
+    else if (phone) await taskbar.tap(); else await taskbar.click();
+    check(await overlay.isVisible() && await taskbar.count() === 0, `the taskbar button (${how}) does not bring the resume back`);
+    check(await doc.evaluate((el) => el.scrollTop) === place, `the resume loses its place after Minimize (${how})`);
+    check(await activeIn(page, '.word-document') && await pageLocked(), `the restored resume (${how}) does not take over again`);
+  }
+
+  // The button on the page restores a minimized window too, instead of opening a second one
+  await page.locator('.word-minimize').click();
+  await page.locator('.resume-widget').click();
+  check(await overlay.count() === 1 && await overlay.isVisible(), 'the resume button does not restore the minimized window');
+
+  const maximize = page.locator('.word-maximize');
+  await page.waitForTimeout(400); // the opening animation scales the window
+  const fills = () => page.evaluate(() => {
+    const box = document.querySelector('.word-window').getBoundingClientRect();
+    return Math.abs(box.width - innerWidth) < 2 && Math.abs(box.height - innerHeight) < 2;
+  });
+  if (phone) {
+    check(!await maximize.isVisible(), 'Maximize is offered on a phone, where the window is full size already');
+    check(await fills(), 'the resume window does not fill the phone');
+    return;
+  }
+  check(!await fills(), 'the resume window starts maximized');
+  await maximize.focus();
+  await page.keyboard.press('Enter');
+  check(await fills(), 'Maximize does not fill the screen');
+  check(await maximize.getAttribute('aria-label') === 'Restore Down', 'the maximized window does not offer to restore');
+  await maximize.click();
+  check(!await fills(), 'Restore Down does nothing');
+  await page.locator('.word-title').dblclick();
+  check(await fills(), 'double-clicking the title bar does not maximize');
+  await page.locator('.word-title').dblclick();
+  check(!await fills(), 'double-clicking the title bar again does not restore');
 }
 
 async function checkContact(page, { phone }) {

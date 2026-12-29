@@ -28,6 +28,10 @@ html.word-modal-open body {
     animation: wordFadeOut 0.2s ease-out;
 }
 
+.word-modal-overlay.minimized {
+    display: none;
+}
+
 @keyframes wordFadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -69,6 +73,43 @@ html.word-modal-open body {
     animation: wordSlideIn 0.3s ease-out;
 }
 
+.word-window.maximized {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+}
+
+/* What Minimize leaves behind: a taskbar button in the corner of the page */
+.word-taskbar-btn {
+    --focus-ring: #FFFFFF;
+    position: fixed;
+    left: 8px;
+    bottom: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 14px 0 10px;
+    background: linear-gradient(180deg, #1C69E8 0%, #0054E3 100%);
+    border: 1px solid #003C9E;
+    border-radius: 3px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    color: white;
+    font: 600 13px var(--font-sans);
+    cursor: pointer;
+}
+
+.word-taskbar-btn:hover {
+    background: #0054E3;
+}
+
+.word-taskbar-btn:focus-visible {
+    outline-offset: -4px;
+}
+
 .word-modal-overlay.word-mobile {
     align-items: stretch;
     justify-content: stretch;
@@ -90,6 +131,11 @@ html.word-modal-open body {
     top: 0;
     z-index: 2;
     padding: 8px 10px;
+}
+
+/* The window already fills a phone's screen */
+.word-modal-overlay.word-mobile .word-maximize {
+    display: none;
 }
 
 /* Larger tap target for mobile close button */
@@ -171,7 +217,9 @@ html.word-modal-open body {
     color: white;
     font-size: 11px;
     font-weight: 600;
-    cursor: move;
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 .word-title {
@@ -560,6 +608,11 @@ html.word-modal-open body {
 
 /* Printing with the resume open gives the resume alone, over as many pages as it needs */
 @media print {
+    .word-modal-overlay.minimized,
+    .word-taskbar-btn {
+        display: none !important;
+    }
+
     html.word-modal-open,
     html.word-modal-open body {
         position: static;

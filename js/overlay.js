@@ -1,5 +1,5 @@
 // Shared helpers for the overlays (contact form, terminal, resume window)
-const OPEN_OVERLAYS = '.contact-modal.active, .terminal-overlay.active, .word-modal-overlay:not(.closing)';
+const OPEN_OVERLAYS = '.contact-modal.active, .terminal-overlay.active, .word-modal-overlay:not(.closing, .minimized)';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
 
 export function isOverlayOpen() {

@@ -14,6 +14,7 @@ let typingTimer = null;
 let finishRequested = false;
 let releaseFocus = null;
 let resumeTouchStart = null;
+let restoreWindow = null; // set while the window is minimized
 
 // Detect iOS Safari
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -81,6 +82,10 @@ async function loadResumeData() {
 }
 
 async function openWordWindow() {
+    if (restoreWindow) {
+        restoreWindow();
+        return;
+    }
     if (wordWindowOpen || wordWindowOpening) return;
     wordWindowOpening = true;
     const data = await loadResumeData();
@@ -94,9 +99,6 @@ async function openWordWindow() {
     const isMobile = window.matchMedia('(max-width: 768px)').matches;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const overlay = createWordOverlay();
-
-    // Lock body scroll (especially important for iOS Safari)
-    lockBodyScroll();
 
     if (isMobile) {
         overlay.classList.add('word-mobile');
@@ -117,9 +119,7 @@ async function openWordWindow() {
         overlay.addEventListener('touchmove', handleOverlayTouchMove, { passive: false });
     }
     document.body.appendChild(overlay);
-    releaseFocus = holdFocus(overlay.querySelector('.word-window'), document.querySelector('.resume-widget'));
-    // Start on the text, so that the arrow keys scroll it
-    overlay.querySelector('.word-document').focus({ preventScroll: true });
+    takeOverPage(overlay);
 
     // Small delay then start typing
     const stopListening = finishTypingOnInput(overlay);
@@ -162,6 +162,55 @@ function finishTypingOnInput(overlay) {
     overlay.addEventListener('click', finish);
     document.addEventListener('keydown', onKeydown);
     return stopListening;
+}
+
+// Hold the page's scrolling and focus while the window is in front
+function takeOverPage(overlay) {
+    // Lock body scroll (especially important for iOS Safari)
+    lockBodyScroll();
+    releaseFocus = holdFocus(overlay.querySelector('.word-window'), document.querySelector('.resume-widget'));
+    // Start on the text, so that the arrow keys scroll it
+    overlay.querySelector('.word-document').focus({ preventScroll: true });
+}
+
+function giveBackPage() {
+    unlockBodyScroll();
+    releaseFocus?.();
+    releaseFocus = null;
+}
+
+// Puts the window away in a taskbar button, which brings it back as it was
+function minimizeWordWindow(overlay) {
+    const doc = overlay.querySelector('.word-document');
+    const { scrollTop } = doc;
+    closeWordDialog();
+    giveBackPage();
+    overlay.classList.add('minimized');
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'word-taskbar-btn';
+    button.setAttribute('aria-label', 'Restore Resume.doc');
+    button.innerHTML = `<img class="word-icon" src="${overlay.querySelector('.word-icon').src}" alt="">Resume.doc`;
+    document.body.appendChild(button);
+    button.focus({ preventScroll: true });
+
+    restoreWindow = () => {
+        restoreWindow = null;
+        button.remove();
+        overlay.classList.remove('minimized');
+        takeOverPage(overlay);
+        doc.scrollTop = scrollTop;
+    };
+    button.addEventListener('click', () => restoreWindow?.());
+}
+
+function toggleMaximized(overlay) {
+    const button = overlay.querySelector('.word-maximize');
+    const maximized = overlay.querySelector('.word-window').classList.toggle('maximized');
+    button.title = maximized ? 'Restore Down' : 'Maximize';
+    button.setAttribute('aria-label', button.title);
+    button.firstElementChild.textContent = maximized ? '❐' : '□';
 }
 
 // iOS Safari scroll lock helpers
@@ -296,6 +345,13 @@ function createWordOverlay() {
         setTimeout(() => delete e.target.dataset.touchHandled, 300);
     }, { passive: false });
 
+    overlay.querySelector('.word-minimize').addEventListener('click', () => minimizeWordWindow(overlay));
+    overlay.querySelector('.word-maximize').addEventListener('click', () => toggleMaximized(overlay));
+    overlay.querySelector('.word-titlebar').addEventListener('dblclick', (e) => {
+        // On a phone the window fills the screen anyway, and has no Maximize button
+        if (!e.target.closest('.word-controls') && !overlay.classList.contains('word-mobile')) toggleMaximized(overlay);
+    });
+
     // Close on overlay background tap/click
     const handleOverlayClose = (e) => {
         if (e.target === overlay) {
@@ -315,7 +371,7 @@ function createWordOverlay() {
             document.removeEventListener('keydown', escHandler);
             return;
         }
-        if (e.key !== 'Escape') return;
+        if (e.key !== 'Escape' || overlay.classList.contains('minimized')) return;
 
         // Escape closes an open dialog first, then the window
         if (!closeWordDialog()) closeWordWindow(overlay);
@@ -339,11 +395,8 @@ function closeWordWindow(overlay) {
     }
     // Remove touchmove handler
     overlay.removeEventListener('touchmove', handleOverlayTouchMove);
-    // Unlock body scroll
-    unlockBodyScroll();
+    giveBackPage();
     overlay.classList.add('closing');
-    releaseFocus?.();
-    releaseFocus = null;
     setTimeout(() => {
         overlay.remove();
         wordWindowOpen = false;
