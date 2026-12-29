@@ -610,6 +610,12 @@
     animation: dos-flicker 0.1s infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    [data-dos-mode="true"] body {
+        animation: none;
+    }
+}
+
 /* Resume Widget - Glass Style */
 .resume-widget {
     margin-top: 2rem;

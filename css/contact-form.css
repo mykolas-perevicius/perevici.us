@@ -141,7 +141,7 @@
     border: none;
     border-radius: 8px;
     padding: 1rem 2rem;
-    color: #ffffff;
+    color: #0A0A0A;
     font-weight: 600;
     font-size: 1rem;
     cursor: pointer;
@@ -213,6 +213,13 @@
 [data-theme="light"] .form-group input,
 [data-theme="light"] .form-group textarea {
     background: rgba(255, 255, 255, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .contact-modal,
+    .contact-modal-content {
+        animation: none;
+    }
 }
 
 /* Mobile responsive */

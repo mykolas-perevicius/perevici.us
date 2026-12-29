@@ -622,13 +622,20 @@ section {
 
 /* Responsive Design */
 @media (max-width: 768px) {
-    .nav-links {
+    /* Hide the links but keep the theme toggle reachable */
+    .nav-links a {
         display: none;
     }
 
     .hero {
         flex-direction: column;
         text-align: center;
+    }
+
+    /* Keep the longest typed role on one line of the fixed-height row */
+    .hero-roles {
+        justify-content: center;
+        font-size: clamp(1rem, 4.6vw, 1.5rem);
     }
 
     .projects-grid {
