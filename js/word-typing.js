@@ -1,14 +1,17 @@
 // Word Typing Animation Engine
 import { updateStatusBar } from './word-window.js';
 
-let typingInProgress = false;
+let activeEngine = null;
 
 export function startTypingAnimation(resumeData, targetElement, options = {}) {
-    if (typingInProgress) return;
+    stopTypingAnimation();
+    activeEngine = new TypingEngine(resumeData, targetElement, options);
+    activeEngine.start();
+}
 
-    typingInProgress = true;
-    const engine = new TypingEngine(resumeData, targetElement, options);
-    engine.start();
+export function stopTypingAnimation() {
+    if (activeEngine) activeEngine.stopped = true;
+    activeEngine = null;
 }
 
 class TypingEngine {
@@ -18,7 +21,7 @@ class TypingEngine {
         this.line = 1;
         this.col = 1;
         this.wordCount = 0;
-        this.isTyping = true;
+        this.stopped = false;
         this.currentElement = null;
         this.instant = Boolean(options.instant);
 
@@ -51,7 +54,6 @@ class TypingEngine {
         if (!this.instant) {
             this.cursor.remove();
         }
-        typingInProgress = false;
     }
 
     async typeHeader() {
@@ -223,7 +225,8 @@ class TypingEngine {
         }
 
         if (this.instant) {
-            element.textContent = text;
+            // Append: some elements already hold a bold title or earlier links
+            element.appendChild(document.createTextNode(text));
             this.wordCount += text.trim() ? text.trim().split(/\s+/).length : 0;
             updateStatusBar(1, this.line, this.col, this.wordCount);
             return;
@@ -265,6 +268,9 @@ class TypingEngine {
     }
 
     sleep(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
+        // A stopped engine never resumes, so its loop ends here
+        return new Promise(resolve => setTimeout(() => {
+            if (!this.stopped) resolve();
+        }, ms));
     }
 }

@@ -1,6 +1,7 @@
 // Windows XP Word Resume Window
-import { startTypingAnimation } from './word-typing.js';
+import { startTypingAnimation, stopTypingAnimation } from './word-typing.js';
 import { initWordEasterEggs } from './word-easter-eggs.js';
+import { holdFocus } from './overlay.js';
 
 let wordWindowOpen = false;
 let wordWindowOpening = false;
@@ -9,6 +10,9 @@ let resumeLoadPromise = null;
 let viewportHandler = null;
 let viewportTarget = null;
 let scrollPositionY = 0;
+let typingTimer = null;
+let releaseFocus = null;
+let resumeTouchStart = null;
 
 // Detect iOS Safari
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -24,6 +28,10 @@ export async function initWordWindow() {
         // Use both click and touchend for iOS Safari reliability
         resumeWidget.addEventListener('click', handleResumeClick);
         // For iOS Safari: touchend fires more reliably than click on some devices
+        resumeWidget.addEventListener('touchstart', (e) => {
+            const { clientX, clientY } = e.changedTouches[0];
+            resumeTouchStart = { clientX, clientY };
+        }, { passive: true });
         resumeWidget.addEventListener('touchend', handleResumeTouchEnd, { passive: false });
     }
 }
@@ -38,6 +46,13 @@ function handleResumeClick(e) {
 }
 
 function handleResumeTouchEnd(e) {
+    // iOS also fires touchend after a scroll that began on the widget: not a tap
+    const touch = e.changedTouches[0];
+    if (resumeTouchStart && Math.hypot(
+        touch.clientX - resumeTouchStart.clientX,
+        touch.clientY - resumeTouchStart.clientY
+    ) > 10) return;
+
     // Mark as touch-handled to prevent click from also firing
     e.target.dataset.touchHandled = 'true';
     e.preventDefault();
@@ -101,9 +116,10 @@ async function openWordWindow() {
         overlay.addEventListener('touchmove', handleOverlayTouchMove, { passive: false });
     }
     document.body.appendChild(overlay);
+    releaseFocus = holdFocus(overlay.querySelector('.word-window'), document.querySelector('.resume-widget'));
 
     // Small delay then start typing
-    setTimeout(() => {
+    typingTimer = setTimeout(() => {
         const contentArea = overlay.querySelector('.word-document-content');
         startTypingAnimation(resumeData, contentArea, { instant: prefersReducedMotion });
     }, 500);
@@ -123,7 +139,8 @@ function lockBodyScroll() {
 function unlockBodyScroll() {
     document.documentElement.classList.remove('word-modal-open');
     document.body.classList.remove('word-modal-open');
-    window.scrollTo(0, scrollPositionY);
+    // Jump: the page's smooth scrolling would replay the whole way down from the top
+    window.scrollTo({ top: scrollPositionY, left: 0, behavior: 'instant' });
 }
 
 function handleOverlayTouchMove(e) {
@@ -141,7 +158,7 @@ function createWordOverlay() {
     const overlay = document.createElement('div');
     overlay.className = 'word-modal-overlay';
     overlay.innerHTML = `
-        <div class="word-window">
+        <div class="word-window" role="dialog" aria-modal="true" aria-label="Resume" tabindex="-1">
             <!-- Title Bar -->
             <div class="word-titlebar">
                 <div class="word-title">
@@ -190,10 +207,10 @@ function createWordOverlay() {
                     <button class="word-tool-btn" title="Redo"><span>↷</span></button>
                 </div>
                 <div class="word-toolbar-row">
-                    <select class="word-font-select">
+                    <select class="word-font-select" aria-label="Font">
                         <option>Times New Roman</option>
                     </select>
-                    <select class="word-size-select">
+                    <select class="word-size-select" aria-label="Font size">
                         <option>12</option>
                     </select>
                     <button class="word-tool-btn" title="Bold" data-format="bold"><span><b>B</b></span></button>
@@ -223,6 +240,9 @@ function createWordOverlay() {
             </div>
         </div>
     `;
+
+    // The buttons show only symbols, so name them after their tooltips
+    overlay.querySelectorAll('button[title]').forEach(btn => btn.setAttribute('aria-label', btn.title));
 
     // Close handlers with iOS Safari touch support
     const closeBtn = overlay.querySelector('.word-close');
@@ -254,9 +274,18 @@ function createWordOverlay() {
     }, { passive: false });
 
     document.addEventListener('keydown', function escHandler(e) {
-        if (e.key === 'Escape' && wordWindowOpen) {
-            closeWordWindow(overlay);
+        if (!overlay.isConnected) {
             document.removeEventListener('keydown', escHandler);
+            return;
+        }
+        if (e.key !== 'Escape') return;
+
+        // Escape closes an open dialog first, then the window
+        const dialog = overlay.querySelector('.word-dialog-overlay');
+        if (dialog) {
+            dialog.remove();
+        } else {
+            closeWordWindow(overlay);
         }
     });
 
@@ -264,6 +293,9 @@ function createWordOverlay() {
 }
 
 function closeWordWindow(overlay) {
+    if (overlay.classList.contains('closing')) return;
+    clearTimeout(typingTimer);
+    stopTypingAnimation();
     if (viewportHandler && viewportTarget === overlay) {
         window.removeEventListener('resize', viewportHandler);
         if (window.visualViewport) {
@@ -277,6 +309,8 @@ function closeWordWindow(overlay) {
     // Unlock body scroll
     unlockBodyScroll();
     overlay.classList.add('closing');
+    releaseFocus?.();
+    releaseFocus = null;
     setTimeout(() => {
         overlay.remove();
         wordWindowOpen = false;

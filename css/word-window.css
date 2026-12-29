@@ -38,6 +38,14 @@ html.word-modal-open body {
     to { opacity: 0; }
 }
 
+/* These light panels must not inherit the site's theme text color */
+.word-window,
+.word-dialog,
+.word-dialog p,
+.word-clippy-bubble {
+    color: #000;
+}
+
 /* Word Window */
 .word-window {
     max-width: 1200px;

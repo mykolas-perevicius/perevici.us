@@ -1,7 +1,11 @@
 // Word Window Easter Eggs
 let clippyActive = false;
+let wordOverlay = null;
 
 export function initWordEasterEggs(overlay) {
+    wordOverlay = overlay;
+    clippyActive = false;
+
     // Menu item clicks
     const menuItems = overlay.querySelectorAll('.word-menu-item');
     menuItems.forEach(item => {
@@ -55,7 +59,7 @@ function showFileMenu() {
             <button class="word-dialog-btn" onclick="document.querySelector('.word-close').click(); this.closest('.word-dialog-overlay').remove();">❌ Close</button>
         </div>
     `);
-    document.body.appendChild(dialog);
+    openDialog(dialog);
 }
 
 function showFontDialog() {
@@ -70,7 +74,7 @@ function showFontDialog() {
             <button class="word-dialog-btn" onclick="this.closest('.word-dialog-overlay').remove(); alert('Nice try.');">OK</button>
         </div>
     `);
-    document.body.appendChild(dialog);
+    openDialog(dialog);
 }
 
 function showHelpMenu() {
@@ -113,19 +117,21 @@ function showClippy() {
         <div class="word-clippy-character">📎</div>
         <div class="word-clippy-bubble">
             <div>${message}</div>
-            <button onclick="this.closest('.word-clippy').remove(); window.clippyActive = false;">Got it</button>
+            <button type="button">Got it</button>
         </div>
     `;
 
-    document.body.appendChild(clippy);
+    wordOverlay.appendChild(clippy);
+
+    const dismiss = () => {
+        if (!clippy.isConnected) return;
+        clippy.remove();
+        clippyActive = false;
+    };
+    clippy.querySelector('button').addEventListener('click', dismiss);
 
     // Auto-dismiss after 10 seconds
-    setTimeout(() => {
-        if (clippy.parentNode) {
-            clippy.remove();
-            clippyActive = false;
-        }
-    }, 10000);
+    setTimeout(dismiss, 10000);
 }
 
 function showAboutWord() {
@@ -177,17 +183,23 @@ function showDialog(title, content) {
             <button class="word-dialog-btn" onclick="this.closest('.word-dialog-overlay').remove();">OK</button>
         </div>
     `);
-    document.body.appendChild(dialog);
+    openDialog(dialog);
+}
+
+// Dialogs live inside the Word window, so they close with it
+function openDialog(dialog) {
+    wordOverlay.appendChild(dialog);
+    dialog.querySelector('.word-dialog-btn')?.focus();
 }
 
 function createDialog(title, content) {
     const overlay = document.createElement('div');
     overlay.className = 'word-dialog-overlay';
     overlay.innerHTML = `
-        <div class="word-dialog">
+        <div class="word-dialog" role="dialog" aria-modal="true" aria-label="${title}">
             <div class="word-dialog-titlebar">
                 <span>${title}</span>
-                <button onclick="this.closest('.word-dialog-overlay').remove();">×</button>
+                <button aria-label="Close" onclick="this.closest('.word-dialog-overlay').remove();">×</button>
             </div>
             <div class="word-dialog-content">
                 ${content}
@@ -203,6 +215,3 @@ function createDialog(title, content) {
 
     return overlay;
 }
-
-// Export for global access if needed
-window.clippyActive = false;
