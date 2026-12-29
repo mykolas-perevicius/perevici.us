@@ -483,6 +483,59 @@ async function checkBlockedStorage() {
   await context.close();
 }
 
+// What search engines and link previews read, and the page for addresses that don't exist
+async function checkSharing() {
+  where = 'search and sharing';
+  const home = 'https://perevici.us/';
+  const file = async (path) => {
+    const response = await fetch(base + path);
+    check(response.ok, `${path} is missing`);
+    return Buffer.from(await response.arrayBuffer());
+  };
+  const { context, page } = await open({ ...VIEWPORTS.desktop, reducedMotion: 'reduce' });
+  const head = await page.evaluate(() => ({
+    canonical: [...document.querySelectorAll('link[rel="canonical"]')].map((el) => el.href),
+    meta: [...document.querySelectorAll('meta[name], meta[property]')].map((el) => [el.getAttribute('name') ?? el.getAttribute('property'), el.content]),
+    data: [...document.querySelectorAll('script[type="application/ld+json"]')].map((el) => el.textContent),
+  }));
+  check(head.canonical.length === 1 && head.canonical[0] === home, `canonical link is ${head.canonical}`);
+  const meta = new Map(head.meta);
+  check(meta.size === head.meta.length, 'a meta tag appears twice');
+  for (const name of ['description', 'og:title', 'og:description', 'og:url', 'og:type', 'og:image', 'og:image:alt', 'twitter:card', 'twitter:title', 'twitter:image']) {
+    check(meta.get(name), `meta tag ${name} is missing or empty`);
+  }
+  for (const text of head.data) {
+    try { JSON.parse(text); } catch (error) { check(false, `structured data is broken: ${error.message}`); }
+  }
+  const image = await file(meta.get('og:image').replace(home, ''));
+  const size = `${image.readUInt32BE(16)}x${image.readUInt32BE(20)}`;
+  check(size === '1200x630' && size === `${meta.get('og:image:width')}x${meta.get('og:image:height')}`, `the preview image is ${size}`);
+  check(image.length < 300 * 1024, `the preview image weighs ${image.length} bytes`);
+  const sitemap = String(await file('sitemap.xml'));
+  check([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]).join() === home, 'the sitemap does not list the home page alone');
+  const robots = String(await file('robots.txt'));
+  check(robots.includes(`Sitemap: ${home}sitemap.xml`) && !/^Disallow: *\//m.test(robots), 'robots.txt blocks pages or does not name the sitemap');
+  await context.close();
+
+  const missing = await file('404.html');
+  for (const [device, options] of Object.entries(VIEWPORTS)) {
+    for (const colorScheme of ['dark', 'light']) {
+      where = `404 ${device} ${colorScheme}`;
+      const lost = await open({ ...options, colorScheme });
+      // As on Pages: served at an address some folders deep
+      await lost.page.route('**/no/such/page', (route) => route.fulfill({ contentType: 'text/html', body: missing }));
+      await lost.page.goto(`${base}no/such/page`, { waitUntil: 'load' });
+      check(await lost.page.evaluate(() => getComputedStyle(document.querySelector('.link-button')).minHeight) === '48px', 'has no styles');
+      check(await lost.page.evaluate(() => document.documentElement.dataset.theme) === colorScheme, 'has the wrong theme');
+      await checkWidth(lost.page, 'page');
+      await checkContrast(lost.page, 'body', 'the page');
+      await lost.page.locator('.link-button').click();
+      await lost.page.waitForURL(base);
+      await lost.context.close();
+    }
+  }
+}
+
 async function measureWeight(name, options) {
   where = `${name} weight`;
   const context = await browser.newContext({ ...options, colorScheme: 'dark' });
@@ -562,6 +615,7 @@ await step('widths', async () => {
 await step('first paint', checkFirstPaint);
 await step('background', checkBackgroundStops);
 await step('storage', checkBlockedStorage);
+await step('sharing', checkSharing);
 if (engine === 'chromium') {
   for (const [name, options] of Object.entries(VIEWPORTS)) await step('weight', () => measureWeight(name, options));
 }

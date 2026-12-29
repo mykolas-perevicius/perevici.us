@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- GitHub Pages shows this for every address that doesn't exist, so all links here start with "/" -->
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Page not found - Mykolas Perevicius</title>
+    <meta name="robots" content="noindex">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+    <!-- The same theme as on the home page -->
+    <script>
+        (() => {
+            let theme = null;
+            try { theme = localStorage.getItem('theme'); } catch { /* storage blocked */ }
+            document.documentElement.dataset.theme = theme ||
+                (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        })();
+    </script>
+
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+    <main class="hero">
+        <div class="hero-content">
+            <h1 class="hero-name">404</h1>
+            <div class="hero-roles">
+                <span>Page not found</span>
+                <span class="cursor">|</span>
+            </div>
+            <p class="hero-tagline">There is nothing at this address.</p>
+            <a href="/" class="link-button">Go to the home page</a>
+        </div>
+    </main>
+</body>
+</html>
