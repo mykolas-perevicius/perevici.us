@@ -65,10 +65,10 @@ index 15c474d..79fec71 100644
      <script type="module" src="/js/main.js"></script>
 diff --git a/js/background.js b/js/background.js
 new file mode 100644
-index 0000000..f8425b7
+index 0000000..3ce2f2e
 --- /dev/null
 +++ b/js/background.js
-@@ -0,0 +1,388 @@
+@@ -0,0 +1,389 @@
 +// The dots and lines behind the page, drawn with plain WebGL
 +const PARTICLE_COUNT = 1000;
 +const SMALL_SCREEN_PARTICLE_COUNT = 200; // drawn without lines
@@ -253,6 +253,7 @@ index 0000000..f8425b7
 +            const zoom = 1 / Math.tan((FIELD_OF_VIEW / 2) * Math.PI / 180);
 +            gl.uniform2f(uniform.zoom, zoom * height / width, zoom);
 +            gl.uniform1f(uniform.pointSize, PARTICLE_SIZE * pixelRatio * height / 2);
++            gl.lineWidth(pixelRatio); // most browsers draw lines one pixel wide regardless
 +        },
 +
 +        draw({ particleCount, lineCount, rotationX, rotationY, opacity, lineOpacity }) {
@@ -903,7 +904,7 @@ index a675998..d05f0fe 100644
    // Count what the background actually draws, whatever library draws it
    window.__draws = 0;
 diff --git a/tests/browser/smoke.mjs b/tests/browser/smoke.mjs
-index b0de831..89ac919 100644
+index f3d56ed..f413cb7 100644
 --- a/tests/browser/smoke.mjs
 +++ b/tests/browser/smoke.mjs
 @@ -4,14 +4,14 @@
@@ -946,7 +947,7 @@ index b0de831..89ac919 100644
    } else {
      await page.waitForFunction(() => window.__draws > 0, null, { timeout: 15000 })
        .catch(() => check(false, 'background never draws'));
-@@ -399,7 +395,7 @@ async function checkTerminal(page) {
+@@ -400,7 +396,7 @@ async function checkTerminal(page) {
    await terminal.waitFor({ state: 'hidden' });
  }
  
@@ -955,7 +956,7 @@ index b0de831..89ac919 100644
  async function checkFirstPaint() {
    where = 'first paint';
    const context = await browser.newContext({ ...VIEWPORTS.desktop, colorScheme: 'light' });
-@@ -410,7 +406,7 @@ async function checkFirstPaint() {
+@@ -411,7 +407,7 @@ async function checkFirstPaint() {
      () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime, null, { timeout: 6000 },
    ).then((h) => h.jsonValue(), () => null);
    check(painted !== null, 'nothing is painted while the font host is silent');
@@ -964,7 +965,7 @@ index b0de831..89ac919 100644
    await context.close();
  
    // The right theme must be there before the main script runs, or light visitors see a dark flash
-@@ -456,6 +452,97 @@ async function checkBackgroundStops() {
+@@ -457,6 +453,97 @@ async function checkBackgroundStops() {
    }
  }
  

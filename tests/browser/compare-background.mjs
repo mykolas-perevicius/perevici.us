@@ -54,6 +54,7 @@ async function record(options, old) {
   await context.addInitScript(installBackgroundProbe, SHOTS);
   await context.addInitScript(() => {
     window.__background.atFrame = (n) => {
+      if (n === 130) window.__counts = [window.__background.points, window.__background.lines];
       if (n === 20) document.dispatchEvent(new MouseEvent('mousemove', { clientX: innerWidth * 0.9, clientY: innerHeight * 0.2, bubbles: true }));
       if (n === 90) document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     };
@@ -64,7 +65,8 @@ async function record(options, old) {
   await page.goto(base);
   await page.waitForFunction((n) => window.__background.frames >= n, LAST, { timeout: 240000 });
   const result = await page.evaluate(() => {
-    const { shots, points, lines, costs, contexts: [gl] } = window.__background;
+    const [points, lines] = window.__counts;
+    const { shots, costs, contexts: [gl] } = window.__background;
     return { shots, points, lines, costs, size: [gl.drawingBufferWidth, gl.drawingBufferHeight], samples: gl.getParameter(gl.SAMPLES) };
   });
   await context.close();
