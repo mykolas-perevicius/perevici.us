@@ -15,6 +15,13 @@
     --accent-color: #40e0d0;
     --success: #10b981;
 
+    /* The same accents where they color text or icons (darker in the light theme) */
+    --accent-text: var(--primary-color);
+    --link-hover: var(--accent-color);
+    --success-text: var(--success);
+    --error-text: #ef4444;
+    --pulse-low: 0.7;
+
     /* Apple Liquid Glass System - Dark Mode
        In dark environments, glass catches subtle ambient light.
        Highlights are softer, shadows are deeper. */
@@ -53,6 +60,13 @@
     --chip-bg: #F3F4F6;
     --chip-text: #111827;
     --link: #1D4ED8;
+
+    /* Text accents: at least 4.5:1 on every light surface above */
+    --accent-text: #0E6A82;
+    --link-hover: var(--accent-text);
+    --success-text: #065F46;
+    --error-text: #B91C1C;
+    --pulse-low: 0.85;
 
     /* Apple Liquid Glass System - Light Mode
        In bright environments, glass reflects MORE ambient light from above.
@@ -134,7 +148,7 @@ a {
 }
 
 a:hover {
-    color: var(--accent-color);
+    color: var(--link-hover);
 }
 
 /* Utility classes */

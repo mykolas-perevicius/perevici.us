@@ -86,7 +86,7 @@
 
 .contact-modal-close:hover {
     background: var(--glass-bg);
-    color: var(--primary-color);
+    color: var(--accent-text);
     transform: rotate(90deg);
 }
 
@@ -193,14 +193,14 @@
 .form-status.success {
     background: rgba(16, 185, 129, 0.1);
     border: 1px solid var(--success);
-    color: var(--success);
+    color: var(--success-text);
     display: block;
 }
 
 .form-status.error {
     background: rgba(239, 68, 68, 0.1);
     border: 1px solid #ef4444;
-    color: #ef4444;
+    color: var(--error-text);
     display: block;
 }
 

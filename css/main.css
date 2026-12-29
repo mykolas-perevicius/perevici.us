@@ -79,7 +79,7 @@
 .hero-roles {
     font-family: var(--font-mono);
     font-size: 1.5rem;
-    color: var(--primary-color);
+    color: var(--accent-text);
     margin-bottom: 2rem;
     height: 2rem;
     display: flex;
@@ -294,7 +294,7 @@ section {
 }
 
 .company {
-    color: var(--primary-color);
+    color: var(--accent-text);
     font-weight: 500;
     margin-bottom: 1rem;
 }
@@ -315,7 +315,7 @@ section {
     content: '▸';
     position: absolute;
     left: 0;
-    color: var(--primary-color);
+    color: var(--accent-text);
 }
 
 /* Project Cards - Glass Design */
@@ -530,7 +530,7 @@ section {
 .stat-item {
     font-family: var(--font-mono);
     font-size: 0.875rem;
-    color: var(--primary-color);
+    color: var(--accent-text);
     padding: 0.25rem 0.5rem;
     background: var(--chip-bg);
     border-radius: 0.25rem;
@@ -549,7 +549,7 @@ section {
     border: 1px solid var(--border);
     border-radius: 1rem;
     font-size: 0.75rem;
-    color: var(--primary-color);
+    color: var(--accent-text);
     font-family: var(--font-mono);
 }
 
