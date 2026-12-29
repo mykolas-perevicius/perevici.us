@@ -482,9 +482,9 @@
 
     <!-- Contact Form Modal -->
     <div class="contact-modal" id="contactModal">
-        <div class="contact-modal-content">
+        <div class="contact-modal-content" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle" tabindex="-1">
             <button class="contact-modal-close" id="closeContactForm" aria-label="Close">×</button>
-            <h2>Get In Touch</h2>
+            <h2 id="contactModalTitle">Get In Touch</h2>
             <p class="contact-modal-subtitle">Have a project in mind or want to chat? Let's connect!</p>
 
             <form id="contactForm" class="contact-form">
@@ -513,20 +513,20 @@
                     <span class="submit-loading hidden">Sending...</span>
                 </button>
 
-                <div class="form-status" id="formStatus"></div>
+                <div class="form-status" id="formStatus" role="status"></div>
             </form>
         </div>
     </div>
 
     <!-- Terminal Overlay (Easter Egg: press ` to open) -->
     <div class="terminal-overlay" id="terminalOverlay">
-        <div class="terminal">
+        <div class="terminal" role="dialog" aria-modal="true" aria-label="Terminal">
             <div class="terminal-header">
                 <div class="terminal-dot red"></div>
                 <div class="terminal-dot yellow"></div>
                 <div class="terminal-dot green"></div>
             </div>
-            <div class="terminal-body" id="terminalBody">
+            <div class="terminal-body" id="terminalBody" tabindex="-1">
                 <div class="terminal-line"><span class="terminal-prompt">mykolas@perevici.us:~$</span> whoami</div>
                 <div class="terminal-line">&gt; Full-stack engineer shipping code that matters</div>
                 <div class="terminal-line"></div>

@@ -1,4 +1,6 @@
 // Contact Form Module
+import { holdFocus } from './overlay.js';
+
 export function initContactForm() {
     const modal = document.getElementById('contactModal');
     const openBtn = document.getElementById('openContactForm');
@@ -8,15 +10,22 @@ export function initContactForm() {
 
     if (!modal || !openBtn || !closeBtn || !form) return;
 
+    let releaseFocus = null;
+
     // Open modal
     openBtn.addEventListener('click', () => {
+        if (modal.classList.contains('active')) return;
         modal.classList.add('active');
+        releaseFocus = holdFocus(modal.querySelector('.contact-modal-content'), openBtn);
         document.body.style.overflow = 'hidden';
     });
 
     // Close modal
     const closeModal = () => {
+        if (!modal.classList.contains('active')) return;
         modal.classList.remove('active');
+        releaseFocus?.();
+        releaseFocus = null;
         document.body.style.overflow = '';
     };
 
