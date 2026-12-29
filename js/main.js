@@ -123,6 +123,15 @@ function initConsoleMessage() {
     );
 }
 
+// Safari has no requestIdleCallback; fall back to a short timeout
+function onIdle(callback, options) {
+    if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(callback, options);
+    } else {
+        setTimeout(callback, 1);
+    }
+}
+
 // Initialize everything with lazy loading
 document.addEventListener('DOMContentLoaded', async () => {
     // Critical: Initialize immediately
@@ -132,7 +141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initConsoleMessage();
 
     // High priority: Load after critical content
-    requestIdleCallback(() => {
+    onIdle(() => {
         Promise.all([
             import('./shortcuts.js').then(m => m.initShortcuts()),
             import('./swipe-gestures.js').then(m => m.initSwipeGestures()),
@@ -141,7 +150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // Medium priority: Load when user might need them
-    requestIdleCallback(() => {
+    onIdle(() => {
         Promise.all([
             import('./contact-form.js').then(m => m.initContactForm()),
             import('./word-window.js').then(m => m.initWordWindow()),
@@ -150,7 +159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, { timeout: 2000 });
 
     // Low priority: Load when browser is truly idle
-    requestIdleCallback(() => {
+    onIdle(() => {
         Promise.all([
             import('./three-background.js').then(m => m.initThreeBackground()),
             import('./terminal.js').then(m => m.initTerminal()),
