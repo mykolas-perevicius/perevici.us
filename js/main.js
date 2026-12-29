@@ -84,9 +84,16 @@ function initScrollReveal() {
 
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('active');
-            }
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+            el.classList.add('active');
+            observer.unobserve(el);
+            // Once it is in, drop the entrance delay, which would also hold back hover effects
+            el.addEventListener('transitionend', function done(e) {
+                if (e.target !== el || e.propertyName !== 'opacity') return;
+                el.removeEventListener('transitionend', done);
+                el.classList.remove('scroll-reveal');
+            });
         });
     }, observerOptions);
 
@@ -138,7 +145,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     onIdle(() => {
         Promise.all([
             import('./shortcuts.js').then(m => m.initShortcuts()),
-            import('./swipe-gestures.js').then(m => m.initSwipeGestures())
+            import('./swipe-gestures.js').then(m => m.initSwipeGestures()),
+            import('./project-filter.js').then(m => m.initProjectFilter())
         ]);
     });
 

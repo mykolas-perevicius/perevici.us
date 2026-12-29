@@ -154,6 +154,37 @@ async function checkPage(page, { phone, reduced, theme }) {
   for (const ring of rings) check(false, ring);
 }
 
+// Each chip leaves exactly the cards tagged with its technology
+async function checkFilter(page) {
+  const chips = page.locator('.filter-chip');
+  await chips.first().waitFor();
+  const cards = () => page.locator('.project-card').evaluateAll((all) => all.map((card) => ({
+    shown: card.getClientRects().length > 0 && getComputedStyle(card).opacity === '1',
+    tags: [...card.querySelectorAll('.tag')].map((tag) => tag.textContent),
+  })));
+  const total = (await cards()).length;
+  check(await chips.count() >= 3, 'project filter has too few chips');
+  for (let i = 1; i < await chips.count(); i++) {
+    const chip = chips.nth(i);
+    const name = await chip.textContent();
+    await chip.focus();
+    await page.keyboard.press(i % 2 ? 'Enter' : 'Space');
+    const now = await cards();
+    const wrong = now.filter((card) => card.shown !== card.tags.some((tag) => tag === name || tag.startsWith(`${name} `)));
+    check(wrong.length === 0, `filter ${name} is wrong for ${JSON.stringify(wrong[0])}`);
+    const shown = now.filter((card) => card.shown).length;
+    check(shown >= 2 && shown < total, `filter ${name} shows ${shown} of ${total}`);
+    check(await chip.getAttribute('aria-pressed') === 'true', `filter ${name} is not marked as pressed`);
+    check(await page.locator('.project-filter-status').textContent() === `${shown} of ${total}`, 'filter status is wrong');
+    await checkWidth(page, `filter ${name}`);
+  }
+  await checkContrast(page, '.project-filter', 'the project filter');
+  const rings = await page.evaluate(() => window.__focusRingProblems('.filter-chip'));
+  for (const ring of rings) check(false, ring);
+  await page.locator('.filter-chip[aria-pressed="true"]').click();
+  check((await cards()).every((card) => card.shown), 'pressing the active filter again does not show all projects');
+}
+
 async function checkResume(page, { phone, reduced }) {
   const data = await (await fetch(`${base}data/resume-content.json`)).json();
   const strings = [];
@@ -385,7 +416,7 @@ for (const [device, options] of Object.entries(VIEWPORTS)) {
       where = `${device} ${theme}${reduced ? ' reduced-motion' : ''}`;
       const state = { phone: device === 'phone', theme, reduced };
       const { context, page } = await open({ ...options, colorScheme: theme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-      for (const [name, run] of Object.entries({ page: checkPage, resume: checkResume, contact: checkContact, terminal: checkTerminal })) {
+      for (const [name, run] of Object.entries({ page: checkPage, filter: checkFilter, resume: checkResume, contact: checkContact, terminal: checkTerminal })) {
         await step(name, () => run(page, state));
       }
       await context.close();
