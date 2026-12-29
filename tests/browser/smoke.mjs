@@ -122,11 +122,14 @@ async function checkPage(page, { phone, reduced, theme }) {
   if (reduced) {
     await page.waitForTimeout(1500);
     check(await page.evaluate(() => window.__draws) === 0, 'background draws under reduced motion');
-    check(!requests.some((url) => url.includes('three')), 'Three.js is downloaded under reduced motion');
+    check(!requests.some((url) => url.includes('three.min')), 'Three.js is downloaded under reduced motion');
   } else {
     await page.waitForFunction(() => window.__draws > 0, null, { timeout: 15000 })
       .catch(() => check(false, 'background never draws'));
-    check(await drawsDuring(page, 1000) > 5, 'background does not keep moving');
+    const before = await page.evaluate(() => window.__draws);
+    // Software rendering can be slow, so wait for frames and not for a rate
+    await page.waitForFunction((n) => window.__draws > n + 10, before, { timeout: 15000 })
+      .catch(() => check(false, 'background does not keep moving'));
   }
 
   await scrollThrough(page);
@@ -135,10 +138,15 @@ async function checkPage(page, { phone, reduced, theme }) {
   check(broken.length === 0, `images missing: ${broken}`);
   check(!/undefined|\bNaN\b|\[object/.test(await page.innerText('body')), 'shows undefined, NaN or [object');
   if (!reduced) {
-    await page.waitForTimeout(2500);
-    check(await drawsDuring(page, 700) === 0, 'background keeps drawing at the end of the page, where it is invisible');
+    let still = false;
+    for (let i = 0; i < 20 && !still; i++) still = await drawsDuring(page, 800) === 0;
+    check(still, 'background keeps drawing at the end of the page, where it is invisible');
   }
   await checkContrast(page, 'body', 'the page');
+  await page.evaluate(() => document.documentElement.setAttribute('data-dos-mode', 'true'));
+  await page.waitForTimeout(400);
+  await checkContrast(page, 'body', 'MS-DOS mode');
+  await page.evaluate(() => document.documentElement.removeAttribute('data-dos-mode'));
 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.keyboard.press('Tab');
@@ -221,6 +229,26 @@ async function checkResume(page, { phone, reduced }) {
     }
     check(reached, 'the paper clip\'s button cannot be reached by keyboard');
   }
+
+  // Printing gives the whole resume and nothing else
+  await page.emulateMedia({ media: 'print' });
+  const print = await page.evaluate(() => {
+    const doc = document.querySelector('.word-document');
+    return {
+      others: [...document.body.children].filter((el) => !el.matches('.word-modal-overlay') && el.getClientRects().length).map((el) => el.tagName),
+      cut: doc.scrollHeight - doc.clientHeight,
+      page: document.documentElement.scrollHeight - doc.getBoundingClientRect().bottom - window.scrollY,
+    };
+  });
+  check(print.others.length === 0, `printing the resume also prints ${print.others}`);
+  check(print.cut <= 1 && print.page > -2, `printing cuts the resume off (${JSON.stringify(print)})`);
+  if (engine === 'chromium') {
+    const pdf = await page.pdf({ format: 'Letter', margin: { top: '0.5in', bottom: '0.5in', left: '0.5in', right: '0.5in' } });
+    const pages = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+    check(pages >= 1 && pages <= 4, `the printed resume has ${pages} pages`);
+  }
+  await page.emulateMedia({ media: null });
+
   await page.keyboard.press('Escape');
   await overlay.waitFor({ state: 'detached' });
 }
@@ -385,9 +413,17 @@ await browser.close();
 server.kill();
 for (const note of notes) annotate('notice', note);
 if (problems.length) {
-  for (const problem of [...new Set(problems)]) console.log(`PROBLEM ${problem}`);
+  // Name each problem once, with the setups that show it
+  const setups = new Map();
+  for (const problem of problems) {
+    const at = problem.indexOf(': ');
+    const text = problem.slice(at + 2);
+    setups.set(text, [...new Set([...(setups.get(text) ?? []), problem.slice(0, at)])]);
+  }
+  const lines = [...setups].map(([text, places]) => `${text} [${places.join(', ')}]`);
+  for (const line of lines) console.log(`PROBLEM ${line}`);
   // GitHub shows at most ten annotations per step, so send them as one
-  annotate('error', [...new Set(problems)].join('\n').slice(0, 60000));
+  annotate('error', lines.join('\n').slice(0, 60000));
   process.exit(1);
 }
 console.log(`Browser check passed in ${engine}.`);

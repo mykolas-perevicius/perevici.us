@@ -112,6 +112,9 @@ export function installPageChecks() {
   // Focus rings that are missing, thin or under 3:1. Call after a key press.
   window.__focusRingProblems = (selector) => {
     const found = [];
+    // Rings fade in on some elements; read their final color
+    const still = document.head.appendChild(document.createElement('style'));
+    still.textContent = '*, *::before, *::after { transition: none !important; }';
     for (const el of document.querySelectorAll(selector)) {
       if (el.getClientRects().length === 0) continue;
       el.focus({ preventScroll: true });
@@ -126,6 +129,7 @@ export function installPageChecks() {
       const value = worst(parseColors(style.outlineColor), backgroundsOf(behind));
       if (value < 3) found.push(`${name} focus ring ${value.toFixed(2)}:1`);
     }
+    still.remove();
     return [...new Set(found)];
   };
 }
