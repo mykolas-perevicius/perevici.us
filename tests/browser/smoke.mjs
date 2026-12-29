@@ -1,0 +1,393 @@
+// Opens the site in a real browser and fails on errors, sideways scrolling,
+// poor contrast, focus getting lost or broken basics.
+// Usage: node tests/browser/smoke.mjs [chromium|webkit]
+import { spawn } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
+import * as playwright from 'playwright';
+import { installPageChecks } from './page-checks.mjs';
+
+const engine = process.argv[2] ?? 'chromium';
+const PORT = 4173;
+const base = `http://localhost:${PORT}/`;
+
+// What one visit may cost, scrolled to the end, with text files gzipped like on Pages
+const BUDGET = { bytes: 400 * 1024, requests: 40 };
+
+const problems = [];
+const notes = [];
+let where = '';
+const check = (ok, message) => { if (!ok) problems.push(`${where}: ${message}`); };
+const annotate = (kind, text) => console.log(`::${kind}::${text.replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
+
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { stdio: 'ignore' });
+for (let i = 0; i < 50; i++) {
+  if (await fetch(base).then((r) => r.ok, () => false)) break;
+  await new Promise((r) => setTimeout(r, 100));
+}
+
+const browser = await playwright[engine].launch();
+
+const VIEWPORTS = {
+  desktop: { viewport: { width: 1280, height: 900 } },
+  phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+};
+
+async function open(options, path = '') {
+  const context = await browser.newContext(options);
+  if (engine === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.addInitScript(installPageChecks);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.on('pageerror', (error) => problems.push(`${where}: page error: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`${where}: console error: ${message.text()}`);
+  });
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.goto(base + path, { waitUntil: 'load' });
+  return { context, page };
+}
+
+const activeIn = (page, selector) =>
+  page.evaluate((s) => Boolean(document.activeElement?.closest(s)) && document.activeElement !== document.body, selector);
+
+async function checkWidth(page, label) {
+  const { inner, scroll } = await page.evaluate(() => ({
+    inner: document.documentElement.clientWidth,
+    scroll: document.documentElement.scrollWidth,
+  }));
+  check(scroll <= inner + 1, `${label} is ${scroll}px wide on a ${inner}px screen`);
+}
+
+async function scrollThrough(page) {
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += innerHeight / 2) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((r) => setTimeout(r, 60));
+    }
+  });
+  await page.waitForTimeout(400);
+}
+
+async function drawsDuring(page, ms) {
+  const before = await page.evaluate(() => window.__draws);
+  await page.waitForTimeout(ms);
+  return (await page.evaluate(() => window.__draws)) - before;
+}
+
+// Tab both ways around an open dialog: focus must stay on something inside it
+async function checkTrap(page, selector, label, steps = 8) {
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < steps; i++) {
+      await page.keyboard.press(key);
+      if (!await activeIn(page, selector)) {
+        const now = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 60));
+        check(false, `${label}: ${key} moved focus outside, to ${now}`);
+        return;
+      }
+    }
+  }
+}
+
+async function checkContrast(page, selector, label) {
+  // Settle entrance animations; the pulsing badge is measured at its faintest
+  const found = await page.evaluate((s) => {
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch { a.cancel(); } });
+    const badge = document.querySelector('.status-badge');
+    if (badge) badge.style.cssText = 'animation: none; opacity: var(--pulse-low)';
+    document.querySelectorAll('.scroll-reveal, .hint-chip').forEach((el) => { el.style.cssText += '; opacity: 1; transition: none'; });
+    return window.__contrastProblems(s);
+  }, selector);
+  for (const item of found) check(false, `low contrast in ${label}: ${item}`);
+}
+
+async function checkPage(page, { phone, reduced, theme }) {
+  const requests = [];
+  page.on('request', (request) => requests.push(request.url()));
+
+  // Theme follows the system; the toggle is on screen, works and is remembered
+  const themeNow = () => page.evaluate(() => document.documentElement.dataset.theme);
+  check(await themeNow() === theme, `starts in the ${await themeNow()} theme`);
+  const toggle = page.locator('#themeToggle');
+  const box = await toggle.boundingBox();
+  const { width } = page.viewportSize();
+  check(box && box.x >= 0 && box.x + box.width <= width && box.height >= 24, 'theme toggle is not on the screen');
+  await toggle.click();
+  const other = theme === 'dark' ? 'light' : 'dark';
+  check(await themeNow() === other, 'theme toggle does nothing');
+  await page.reload({ waitUntil: 'load' });
+  check(await themeNow() === other, 'theme choice is lost on reload');
+  await toggle.click();
+
+  // Background: draws with motion allowed, is never even downloaded without
+  if (reduced) {
+    await page.waitForTimeout(1500);
+    check(await page.evaluate(() => window.__draws) === 0, 'background draws under reduced motion');
+    check(!requests.some((url) => url.includes('three')), 'Three.js is downloaded under reduced motion');
+  } else {
+    await page.waitForFunction(() => window.__draws > 0, null, { timeout: 15000 })
+      .catch(() => check(false, 'background never draws'));
+    check(await drawsDuring(page, 1000) > 5, 'background does not keep moving');
+  }
+
+  await scrollThrough(page);
+  await checkWidth(page, 'page');
+  const broken = await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src));
+  check(broken.length === 0, `images missing: ${broken}`);
+  check(!/undefined|\bNaN\b|\[object/.test(await page.innerText('body')), 'shows undefined, NaN or [object');
+  if (!reduced) {
+    await page.waitForTimeout(2500);
+    check(await drawsDuring(page, 700) === 0, 'background keeps drawing at the end of the page, where it is invisible');
+  }
+  await checkContrast(page, 'body', 'the page');
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.keyboard.press('Tab');
+  const rings = await page.evaluate(() => window.__focusRingProblems('nav a, nav button, main a, main button, footer button'));
+  for (const ring of rings) check(false, ring);
+}
+
+async function checkResume(page, { phone, reduced }) {
+  const data = await (await fetch(`${base}data/resume-content.json`)).json();
+  const strings = [];
+  (function collect(value, key) {
+    if (typeof value === 'string') { if (key !== 'href' && key !== 'linkUrl') strings.push(value.trim()); }
+    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) collect(v, k);
+  })(data);
+  const text = () => page.locator('.word-document-content').evaluate((el) => el.textContent);
+  const missing = async () => {
+    const shown = await text();
+    return strings.filter((s) => !shown.includes(s));
+  };
+  const widget = page.locator('.resume-widget');
+  const overlay = page.locator('.word-modal-overlay');
+
+  if (phone) await widget.tap(); else await widget.click();
+  await overlay.waitFor();
+  await page.waitForTimeout(1000);
+  await checkWidth(page, 'resume window');
+  if (!reduced) check((await missing()).length > 0, 'resume does not type itself out');
+  await page.locator('.word-document').click({ position: { x: 5, y: 5 } });
+  await page.waitForTimeout(300);
+  check((await missing()).length === 0, `resume text missing after a click: ${(await missing()).slice(0, 3).join(' / ')}`);
+  await checkContrast(page, '.word-modal-overlay', 'the resume window');
+  await checkTrap(page, '.word-window', 'resume window', 30);
+  const rings = await page.evaluate(() => window.__focusRingProblems('.word-window a, .word-window button, .word-window select, .word-window [tabindex="0"]'));
+  for (const ring of rings) check(false, `resume window: ${ring}`);
+  if (phone) await page.locator('.word-close').tap(); else await page.locator('.word-close').click();
+  await overlay.waitFor({ state: 'detached' });
+  check(await activeIn(page, '.resume-widget'), 'focus does not return to the resume button');
+  check(await page.evaluate(() => getComputedStyle(document.body).position !== 'fixed'), 'page stays locked after the resume closes');
+
+  // Second time, from the keyboard
+  await page.waitForTimeout(400);
+  await widget.focus();
+  await page.keyboard.press('Enter');
+  await overlay.waitFor();
+  await page.waitForTimeout(700);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(300);
+  check((await missing()).length === 0, 'reopened resume is incomplete after a key press');
+
+  if (!phone) {
+    const dialog = page.locator('.word-dialog');
+    // Every menu must be reachable by keyboard, and its dialog must hold focus
+    for (const menu of ['file', 'edit', 'view', 'format', 'help']) {
+      await page.evaluate(() => { Math.random = () => 0.9; }); // Help shows About, not Clippy
+      const item = page.locator(`[data-menu="${menu}"]`);
+      await item.evaluate((el) => el.focus());
+      if (!await activeIn(page, `[data-menu="${menu}"]`)) {
+        check(false, `resume ${menu} menu cannot take keyboard focus`);
+        await item.click();
+      } else await page.keyboard.press('Enter');
+      await dialog.waitFor();
+      check(!/coming soon/i.test(await dialog.innerHTML()), `resume ${menu} menu offers something that is only "coming soon"`);
+      await checkContrast(page, '.word-dialog', `the resume ${menu} dialog`);
+      await checkTrap(page, '.word-dialog', `resume ${menu} dialog`, 5);
+      const dialogRings = await page.evaluate(() => window.__focusRingProblems('.word-dialog button, .word-dialog select'));
+      for (const ring of dialogRings) check(false, `resume ${menu} dialog: ${ring}`);
+      await page.keyboard.press('Escape');
+      check(await dialog.count() === 0, `Escape leaves the resume ${menu} dialog open`);
+      check(await overlay.count() === 1, `Escape in the resume ${menu} dialog closes the whole window`);
+      check(await activeIn(page, `[data-menu="${menu}"]`), `focus does not return to the resume ${menu} menu`);
+    }
+    // The paper clip's button is reachable too
+    await page.evaluate(() => { Math.random = () => 0.1; });
+    await page.locator('[data-menu="help"]').click();
+    await page.locator('.word-clippy').waitFor();
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) {
+      reached = await activeIn(page, '.word-clippy');
+      if (!reached) await page.keyboard.press('Shift+Tab');
+    }
+    check(reached, 'the paper clip\'s button cannot be reached by keyboard');
+  }
+  await page.keyboard.press('Escape');
+  await overlay.waitFor({ state: 'detached' });
+}
+
+async function checkContact(page, { phone }) {
+  const button = page.locator('#openContactForm');
+  const modal = page.locator('#contactModal');
+  await page.waitForTimeout(300);
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await modal.waitFor();
+  await page.waitForTimeout(500);
+  await checkWidth(page, 'contact form');
+  await checkContrast(page, '#contactModal', 'the contact form');
+  await checkTrap(page, '.contact-modal-content', 'contact form', 12);
+  const rings = await page.evaluate(() => window.__focusRingProblems('#contactModal button, #contactModal input, #contactModal textarea'));
+  for (const ring of rings) check(false, `contact form: ${ring}`);
+
+  await page.fill('#name', 'Test');
+  await page.fill('#email', 'test@example.com');
+  await page.fill('#subject', 'Hello');
+  await page.fill('#message', 'A message that must not get lost');
+  await page.locator('#copyContactMessage').click();
+  await page.waitForTimeout(300);
+  check((await page.evaluate(() => window.__copied))?.includes('A message that must not get lost'), 'copy button does not copy the message');
+  const status = await page.locator('#formStatus').getAttribute('class');
+  // Headless WebKit may refuse the clipboard; then the page must say so and select the text
+  check(status.includes('success') || (engine === 'webkit' && status.includes('error')), `copy button reports "${status}"`);
+  if (!status.includes('success')) notes.push(`${where}: clipboard refused, fallback shown`);
+  await checkContrast(page, '#formStatus', 'the copy status');
+
+  await page.keyboard.press('Escape');
+  await modal.waitFor({ state: 'hidden' });
+  check(await activeIn(page, '#openContactForm'), 'focus does not return to the contact button');
+  await button.click();
+  check(await page.inputValue('#message') === 'A message that must not get lost', 'message is lost when the form closes');
+  await page.locator('#closeContactForm').click();
+  await modal.waitFor({ state: 'hidden' });
+}
+
+async function checkTerminal(page) {
+  const terminal = page.locator('#terminalOverlay');
+  await page.keyboard.press('`');
+  await terminal.waitFor();
+  check(await activeIn(page, '#terminalOverlay'), 'terminal does not take focus');
+  await checkWidth(page, 'terminal');
+  await checkContrast(page, '#terminalOverlay', 'the terminal');
+  await checkTrap(page, '#terminalOverlay', 'terminal', 3);
+  await page.keyboard.press('Escape');
+  await terminal.waitFor({ state: 'hidden' });
+  await page.keyboard.press('`');
+  await terminal.waitFor();
+  await page.keyboard.press('`');
+  await terminal.waitFor({ state: 'hidden' });
+}
+
+// The page must appear even when the font and script hosts never answer
+async function checkFirstPaint() {
+  where = 'first paint';
+  const context = await browser.newContext({ ...VIEWPORTS.desktop, colorScheme: 'light' });
+  const page = await context.newPage();
+  await page.route((url) => url.hostname !== 'localhost', () => {});
+  await page.goto(base, { waitUntil: 'commit' });
+  const painted = await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime, null, { timeout: 6000 },
+  ).then((h) => h.jsonValue(), () => null);
+  check(painted !== null, 'nothing is painted while the font host is silent');
+  if (painted !== null) notes.push(`first paint with fonts and Three.js held back: ${Math.round(painted)} ms`);
+  await context.close();
+
+  // The right theme must be there before the main script runs, or light visitors see a dark flash
+  const early = await browser.newContext({ ...VIEWPORTS.desktop, colorScheme: 'light' });
+  const earlyPage = await early.newPage();
+  await earlyPage.route('**/js/**', (route) => route.abort());
+  await earlyPage.goto(base, { waitUntil: 'load' });
+  check(await earlyPage.evaluate(() => document.documentElement.dataset.theme) === 'light', 'light visitors first see the dark theme');
+  await early.close();
+}
+
+async function measureWeight(name, options) {
+  where = `${name} weight`;
+  const context = await browser.newContext({ ...options, colorScheme: 'dark' });
+  const page = await context.newPage();
+  const responses = [];
+  page.on('requestfinished', (request) => responses.push(request));
+  await page.addInitScript(() => {
+    window.__shift = 0;
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__shift += entry.value;
+      }).observe({ type: 'layout-shift', buffered: true });
+    } catch { /* WebKit has no layout-shift entries */ }
+  });
+  await page.goto(base, { waitUntil: 'load' });
+  await page.waitForTimeout(2500);
+  const shift = await page.evaluate(() => window.__shift);
+  await scrollThrough(page);
+  await page.waitForTimeout(1000);
+
+  const groups = {};
+  let bytes = 0;
+  for (const request of responses) {
+    const response = await request.response();
+    if (!response || request.url().startsWith('data:')) continue;
+    const local = request.url().startsWith(base);
+    const isText = /javascript|css|html|json|svg/.test(response.headers()['content-type'] ?? '');
+    const size = local && isText
+      ? gzipSync(await response.body()).length
+      : (await request.sizes()).responseBodySize;
+    const group = local ? request.resourceType() : new URL(request.url()).hostname;
+    groups[group] = (groups[group] ?? 0) + size;
+    bytes += size;
+  }
+  const requests = responses.filter((r) => !r.url().startsWith('data:')).length;
+  const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+  notes.push(`${name}: ${kb(bytes)} in ${requests} requests, layout shift ${shift.toFixed(3)} (${Object.entries(groups).map(([k, v]) => `${k} ${kb(v)}`).join(', ')})`);
+  check(bytes <= BUDGET.bytes, `page weighs ${kb(bytes)}, budget ${kb(BUDGET.bytes)}`);
+  check(requests <= BUDGET.requests, `page makes ${requests} requests, budget ${BUDGET.requests}`);
+  check(shift < 0.1, `layout shifts by ${shift.toFixed(3)}, limit 0.1`);
+  await context.close();
+}
+
+async function step(name, run) {
+  try {
+    await run();
+  } catch (error) {
+    problems.push(`${where}: ${name} stopped: ${error.message.split('\n').slice(0, 3).join(' ')}`);
+  }
+}
+
+for (const [device, options] of Object.entries(VIEWPORTS)) {
+  for (const theme of ['dark', 'light']) {
+    for (const reduced of [false, true]) {
+      where = `${device} ${theme}${reduced ? ' reduced-motion' : ''}`;
+      const state = { phone: device === 'phone', theme, reduced };
+      const { context, page } = await open({ ...options, colorScheme: theme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+      for (const [name, run] of Object.entries({ page: checkPage, resume: checkResume, contact: checkContact, terminal: checkTerminal })) {
+        await step(name, () => run(page, state));
+      }
+      await context.close();
+    }
+  }
+}
+
+where = 'other widths';
+await step('widths', async () => {
+  const { context, page } = await open({ reducedMotion: 'reduce' });
+  for (const width of [320, 360, 768, 775, 1024, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(150);
+    await checkWidth(page, `page at ${width}px`);
+  }
+  await context.close();
+});
+
+await step('first paint', checkFirstPaint);
+if (engine === 'chromium') {
+  for (const [name, options] of Object.entries(VIEWPORTS)) await step('weight', () => measureWeight(name, options));
+}
+
+await browser.close();
+server.kill();
+for (const note of notes) annotate('notice', note);
+if (problems.length) {
+  for (const problem of [...new Set(problems)]) console.log(`PROBLEM ${problem}`);
+  // GitHub shows at most ten annotations per step, so send them as one
+  annotate('error', [...new Set(problems)].join('\n').slice(0, 60000));
+  process.exit(1);
+}
+console.log(`Browser check passed in ${engine}.`);

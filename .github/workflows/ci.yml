@@ -1,0 +1,29 @@
+name: CI
+
+# Checks only: it reads the repo and has no permission to write or publish.
+# GitHub Pages publishes from the main branch by itself.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # WebKit is the engine behind Safari
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Kept out of package.json: only this job needs a browser.
+      - run: npm install --no-save --no-package-lock playwright@1
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/browser/smoke.mjs ${{ matrix.browser }}
