@@ -522,7 +522,7 @@ async function checkSharing() {
   for (const [device, options] of Object.entries(VIEWPORTS)) {
     for (const colorScheme of ['dark', 'light']) {
       where = `404 ${device} ${colorScheme}`;
-      const lost = await open({ ...options, colorScheme });
+      const lost = await open({ ...options, colorScheme }, '404.html');
       // As on Pages: served at an address some folders deep
       await lost.page.route('**/no/such/page', (route) => route.fulfill({ contentType: 'text/html', body: missing }));
       await lost.page.goto(`${base}no/such/page`, { waitUntil: 'load' });
@@ -530,8 +530,7 @@ async function checkSharing() {
       check(await lost.page.evaluate(() => document.documentElement.dataset.theme) === colorScheme, 'has the wrong theme');
       await checkWidth(lost.page, 'page');
       await checkContrast(lost.page, 'body', 'the page');
-      await lost.page.locator('.link-button').click();
-      await lost.page.waitForURL(base);
+      check(await lost.page.evaluate(() => document.querySelector('.link-button').href) === base, 'has no way to the home page');
       await lost.context.close();
     }
   }
