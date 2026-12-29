@@ -1,6 +1,6 @@
 // Windows XP Word Resume Window
 import { startTypingAnimation, finishTypingAnimation, stopTypingAnimation } from './word-typing.js';
-import { initWordEasterEggs } from './word-easter-eggs.js';
+import { initWordEasterEggs, closeWordDialog } from './word-easter-eggs.js';
 import { holdFocus } from './overlay.js';
 
 let wordWindowOpen = false;
@@ -118,6 +118,8 @@ async function openWordWindow() {
     }
     document.body.appendChild(overlay);
     releaseFocus = holdFocus(overlay.querySelector('.word-window'), document.querySelector('.resume-widget'));
+    // Start on the text, so that the arrow keys scroll it
+    overlay.querySelector('.word-document').focus({ preventScroll: true });
 
     // Small delay then start typing
     const stopListening = finishTypingOnInput(overlay);
@@ -214,15 +216,15 @@ function createWordOverlay() {
 
             <!-- Menu Bar -->
             <div class="word-menubar">
-                <span class="word-menu-item" data-menu="file">File</span>
-                <span class="word-menu-item" data-menu="edit">Edit</span>
-                <span class="word-menu-item" data-menu="view">View</span>
-                <span class="word-menu-item" data-menu="insert">Insert</span>
-                <span class="word-menu-item" data-menu="format">Format</span>
-                <span class="word-menu-item" data-menu="tools">Tools</span>
-                <span class="word-menu-item" data-menu="table">Table</span>
-                <span class="word-menu-item" data-menu="window">Window</span>
-                <span class="word-menu-item" data-menu="help">Help</span>
+                <button type="button" class="word-menu-item" data-menu="file">File</button>
+                <button type="button" class="word-menu-item" data-menu="edit">Edit</button>
+                <button type="button" class="word-menu-item" data-menu="view">View</button>
+                <button type="button" class="word-menu-item" data-menu="insert">Insert</button>
+                <button type="button" class="word-menu-item" data-menu="format">Format</button>
+                <button type="button" class="word-menu-item" data-menu="tools">Tools</button>
+                <button type="button" class="word-menu-item" data-menu="table">Table</button>
+                <button type="button" class="word-menu-item" data-menu="window">Window</button>
+                <button type="button" class="word-menu-item" data-menu="help">Help</button>
             </div>
 
             <!-- Toolbar -->
@@ -260,7 +262,7 @@ function createWordOverlay() {
             </div>
 
             <!-- Document Area -->
-            <div class="word-document">
+            <div class="word-document" role="region" aria-label="Resume text" tabindex="0">
                 <div class="word-page">
                     <div class="word-document-content"></div>
                 </div>
@@ -316,12 +318,7 @@ function createWordOverlay() {
         if (e.key !== 'Escape') return;
 
         // Escape closes an open dialog first, then the window
-        const dialog = overlay.querySelector('.word-dialog-overlay');
-        if (dialog) {
-            dialog.remove();
-        } else {
-            closeWordWindow(overlay);
-        }
+        if (!closeWordDialog()) closeWordWindow(overlay);
     });
 
     return overlay;
@@ -331,6 +328,7 @@ function closeWordWindow(overlay) {
     if (overlay.classList.contains('closing')) return;
     clearTimeout(typingTimer);
     stopTypingAnimation();
+    closeWordDialog();
     if (viewportHandler && viewportTarget === overlay) {
         window.removeEventListener('resize', viewportHandler);
         if (window.visualViewport) {

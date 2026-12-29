@@ -38,6 +38,16 @@ html.word-modal-open body {
     to { opacity: 0; }
 }
 
+/* Focus rings: the site's cyan is too faint on these gray panels */
+.word-modal-overlay {
+    --focus-ring: #003C9E;
+}
+
+.word-titlebar,
+.word-dialog-titlebar {
+    --focus-ring: #FFFFFF;
+}
+
 /* These light panels must not inherit the site's theme text color */
 .word-window,
 .word-dialog,
@@ -153,7 +163,7 @@ html.word-modal-open body {
 
 /* Title Bar */
 .word-titlebar {
-    background: linear-gradient(180deg, #0054E3 0%, #3C8CFF 50%, #0054E3 100%);
+    background: linear-gradient(180deg, #0054E3 0%, #1C69E8 50%, #0054E3 100%);
     padding: 4px 6px;
     display: flex;
     justify-content: space-between;
@@ -207,12 +217,12 @@ html.word-modal-open body {
 }
 
 .word-close {
-    background: linear-gradient(180deg, #F78383 0%, #E35454 100%);
+    background: linear-gradient(180deg, #E35454 0%, #C9302C 100%);
     color: white;
 }
 
 .word-close:hover {
-    background: linear-gradient(180deg, #FF9B9B 0%, #F66B6B 100%);
+    background: linear-gradient(180deg, #D94444 0%, #B52A26 100%);
 }
 
 /* Menu Bar */
@@ -227,6 +237,10 @@ html.word-modal-open body {
 
 .word-menu-item {
     padding: 4px 8px;
+    background: none;
+    border: 0;
+    font: inherit;
+    color: inherit;
     cursor: pointer;
     border-radius: 2px;
     user-select: none;
@@ -310,6 +324,7 @@ html.word-modal-open body {
 .word-document {
     flex: 1;
     background: #C6C6C6;
+    outline-offset: -2px;
     overflow-y: auto;
     padding: 20px;
     overflow-x: hidden;
@@ -386,7 +401,7 @@ html.word-modal-open body {
 }
 
 .word-dialog-titlebar {
-    background: linear-gradient(180deg, #0054E3 0%, #3C8CFF 50%, #0054E3 100%);
+    background: linear-gradient(180deg, #0054E3 0%, #1C69E8 50%, #0054E3 100%);
     padding: 4px 6px;
     color: white;
     font-size: 11px;
@@ -397,7 +412,7 @@ html.word-modal-open body {
 }
 
 .word-dialog-titlebar button {
-    background: linear-gradient(180deg, #F78383 0%, #E35454 100%);
+    background: linear-gradient(180deg, #E35454 0%, #C9302C 100%);
     border: none;
     color: white;
     width: 18px;
@@ -532,41 +547,53 @@ html.word-modal-open body {
     }
 }
 
-/* Print Styles */
+@media (prefers-reduced-motion: reduce) {
+    .word-modal-overlay,
+    .word-modal-overlay.closing,
+    .word-window,
+    .word-cursor,
+    .word-clippy,
+    .word-clippy-character {
+        animation: none;
+    }
+}
+
+/* Printing with the resume open gives the resume alone, over as many pages as it needs */
 @media print {
-    .word-modal-overlay {
-        display: block;
-        background: white;
+    html.word-modal-open,
+    html.word-modal-open body {
         position: static;
-    }
-
-    .word-window {
-        width: 100%;
         height: auto;
-        max-width: 100%;
-        box-shadow: none;
-        border: none;
+        overflow: visible;
+        background: white;
     }
 
+    html.word-modal-open body > *:not(.word-modal-overlay),
     .word-titlebar,
     .word-menubar,
     .word-toolbar,
-    .word-statusbar {
-        display: none;
-    }
-
-    .word-document {
-        background: white;
-        padding: 0;
-    }
-
-    .word-page {
-        box-shadow: none;
-        margin: 0;
-        width: 100%;
-    }
-
+    .word-statusbar,
+    .word-dialog-overlay,
+    .word-clippy,
     .word-cursor {
-        display: none;
+        display: none !important;
+    }
+
+    .word-modal-overlay,
+    .word-window,
+    .word-document,
+    .word-page {
+        display: block !important;
+        position: static;
+        width: auto !important;
+        max-width: none;
+        height: auto !important;
+        min-height: 0;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: white;
+        border: none;
+        box-shadow: none;
+        animation: none;
     }
 }

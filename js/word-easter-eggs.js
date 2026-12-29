@@ -1,15 +1,19 @@
 // Word Window Easter Eggs
+import { holdFocus } from './overlay.js';
+
 let clippyActive = false;
 let wordOverlay = null;
+let closeOpenDialog = null;
 
 export function initWordEasterEggs(overlay) {
     wordOverlay = overlay;
     clippyActive = false;
+    closeOpenDialog = null;
 
     // Menu item clicks
     const menuItems = overlay.querySelectorAll('.word-menu-item');
     menuItems.forEach(item => {
-        item.addEventListener('click', (e) => handleMenuClick(e.target.dataset.menu));
+        item.addEventListener('click', (e) => handleMenuClick(e.currentTarget.dataset.menu));
     });
 
     // Toolbar button clicks
@@ -51,41 +55,29 @@ function handleMenuClick(menu) {
 }
 
 function showFileMenu() {
-    const dialog = createDialog('File Menu', `
-        <div style="padding: 10px;">
-            <button class="word-dialog-btn" onclick="this.closest('.word-dialog-overlay').remove(); alert('Feature coming soon! Check back later.');">📄 Download PDF</button>
-            <button class="word-dialog-btn" onclick="this.closest('.word-dialog-overlay').remove(); alert('Feature coming soon! Check back later.');">📝 Download DOC</button>
-            <button class="word-dialog-btn" onclick="window.print();">🖨️ Print</button>
-            <button class="word-dialog-btn" onclick="document.querySelector('.word-close').click(); this.closest('.word-dialog-overlay').remove();">❌ Close</button>
-        </div>
-    `);
-    openDialog(dialog);
+    openDialog('File Menu', '', [
+        { label: '🖨️ Print', run: printResume },
+        { label: '❌ Close', run: () => wordOverlay.querySelector('.word-close').click() }
+    ]);
+}
+
+// The click that got here also finishes the typing; print once the text is in place
+function printResume() {
+    setTimeout(() => window.print(), 0);
 }
 
 function showFontDialog() {
-    const dialog = createDialog('Font', `
-        <div style="padding: 20px; text-align: center;">
-            <p style="margin-bottom: 10px;">Choose a font:</p>
-            <select style="padding: 5px; margin-bottom: 15px;">
-                <option>Comic Sans MS</option>
-                <option>Wingdings</option>
-            </select>
-            <br>
-            <button class="word-dialog-btn" onclick="this.closest('.word-dialog-overlay').remove(); alert('Nice try.');">OK</button>
-        </div>
-    `);
-    openDialog(dialog);
+    openDialog('Font', `
+        <p style="margin-bottom: 10px;">Choose a font:</p>
+        <select aria-label="Font" style="padding: 5px; margin-bottom: 15px;">
+            <option>Comic Sans MS</option>
+            <option>Wingdings</option>
+        </select>
+        <br>
+    `, [{ label: 'OK', run: () => alert('Nice try.') }]);
 }
 
 function showHelpMenu() {
-    const options = [
-        'It looks like you\'re trying to hire me. Would you like help with that?',
-        'I see you\'re viewing a resume. Did you know I\'m available for interviews?',
-        'Tip: This resume is best viewed with coffee and an open req.',
-        'Looking for a full-stack engineer? You found one!',
-        'Pro tip: Ctrl+H to hire immediately (just kidding, email me)'
-    ];
-
     const choice = Math.random();
 
     if (choice < 0.5) {
@@ -121,12 +113,15 @@ function showClippy() {
         </div>
     `;
 
-    wordOverlay.appendChild(clippy);
+    // Inside the window, so that Tab reaches its button
+    wordOverlay.querySelector('.word-window').appendChild(clippy);
 
     const dismiss = () => {
         if (!clippy.isConnected) return;
+        const hadFocus = clippy.contains(document.activeElement);
         clippy.remove();
         clippyActive = false;
+        if (hadFocus) wordOverlay.querySelector('[data-menu="help"]').focus();
     };
     clippy.querySelector('button').addEventListener('click', dismiss);
 
@@ -167,7 +162,7 @@ function handleToolbarClick(title) {
     };
 
     if (title === 'Print') {
-        window.print();
+        printResume();
         return;
     }
 
@@ -176,42 +171,60 @@ function handleToolbarClick(title) {
 }
 
 function showDialog(title, content) {
-    const dialog = createDialog(title, `
-        <div style="padding: 20px; text-align: center;">
-            ${content}
-            <br><br>
-            <button class="word-dialog-btn" onclick="this.closest('.word-dialog-overlay').remove();">OK</button>
-        </div>
-    `);
-    openDialog(dialog);
+    openDialog(title, `${content}<br><br>`, [{ label: 'OK' }]);
 }
 
-// Dialogs live inside the Word window, so they close with it
-function openDialog(dialog) {
-    wordOverlay.appendChild(dialog);
-    dialog.querySelector('.word-dialog-btn')?.focus();
+// Closes the open dialog; returns false when there was none
+export function closeWordDialog() {
+    if (!closeOpenDialog) return false;
+    closeOpenDialog();
+    return true;
 }
 
-function createDialog(title, content) {
+// Dialogs live inside the Word window, so they close with it. They keep focus until then.
+function openDialog(title, content, buttons) {
+    closeWordDialog();
+
     const overlay = document.createElement('div');
     overlay.className = 'word-dialog-overlay';
     overlay.innerHTML = `
-        <div class="word-dialog" role="dialog" aria-modal="true" aria-label="${title}">
+        <div class="word-dialog" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">
             <div class="word-dialog-titlebar">
                 <span>${title}</span>
-                <button aria-label="Close" onclick="this.closest('.word-dialog-overlay').remove();">×</button>
+                <button type="button" aria-label="Close">×</button>
             </div>
             <div class="word-dialog-content">
-                ${content}
+                <div style="padding: 20px; text-align: center;">${content}</div>
             </div>
         </div>
     `;
-
+    for (const { label, run } of buttons) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'word-dialog-btn';
+        button.textContent = label;
+        button.addEventListener('click', () => {
+            closeWordDialog();
+            run?.();
+        });
+        overlay.querySelector('.word-dialog-content > div').appendChild(button);
+    }
+    overlay.querySelector('.word-dialog-titlebar button').addEventListener('click', closeWordDialog);
     overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) {
-            overlay.remove();
-        }
+        if (e.target === overlay) closeWordDialog();
     });
 
-    return overlay;
+    // Safari doesn't focus a clicked button, so fall back to the text
+    const opener = wordOverlay.contains(document.activeElement)
+        ? document.activeElement
+        : wordOverlay.querySelector('.word-document');
+    wordOverlay.appendChild(overlay);
+    const releaseFocus = holdFocus(overlay.querySelector('.word-dialog'), opener);
+    overlay.querySelector('.word-dialog-btn').focus();
+
+    closeOpenDialog = () => {
+        closeOpenDialog = null;
+        overlay.remove();
+        releaseFocus();
+    };
 }
