@@ -7,7 +7,8 @@ and removed from this file. Items below are still open.
 Resolved 2026-12-29 and removed: missing `og:image` tags, `requestIdleCallback` fallback,
 Three.js under reduced motion, background cost per frame, small accent text in the light theme,
 resume typing time, terminal project listing, stocksandoptions.org repo link
-(the `Stimulator` spelling is the real repo name).
+(the `Stimulator` spelling is the real repo name), light-theme headings and focus rings, keyboard use of
+the resume window, the "coming soon" downloads (removed until files exist), render-blocking fonts.
 
 ---
 
@@ -41,12 +42,12 @@ They could leak into search results or PR descriptions.
 
 - **Contact form relies on `mailto:`** — the text now stays and can be copied, but nothing is sent from the page itself.
   - *Severity:* low. *Suggested fix:* send through a form service.
-- **"Download PDF" in the resume window** — only shows "coming soon".
-  - *Severity:* medium. *Suggested fix:* add a real PDF.
-- **Bright accent still used for large text and focus rings in the light theme** — the name and "Get In Touch" gradients and the focus outline use `--primary-color` at about 1.7:1 (3:1 is the minimum for these).
-  - *Severity:* medium (a11y). *Suggested fix:* darker gradient stops and a focus color for `[data-theme="light"]`.
 - **`CLAUDE.md` describes a removed metrics pipeline** — `metrics.js`, `metrics.json`, `scripts/build-metrics.ts` and `xp-window.js` no longer exist.
   - *Severity:* low. *Suggested fix:* prune those sections.
+- **Three.js is a third of the page** — about 133 KB of the roughly 390 KB, plus parsing, to draw dots and lines. It never holds up the page, but phones pay for it too.
+  - *Severity:* low. *Suggested fix:* draw them with a small WebGL script of our own.
+- **Minimize and Maximize in the resume window** — do nothing.
+  - *Severity:* low. *Suggested fix:* let Minimize close the window and Maximize fill the screen.
 
 ## Content gaps the reconciliation pass did NOT add (consider whether to add)
 

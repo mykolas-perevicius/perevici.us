@@ -67,6 +67,13 @@ cd perevici.us
 open index.html
 ```
 
+### Browser check
+
+Every push runs `tests/browser/smoke.mjs` in Chromium and WebKit on GitHub Actions: both themes, phone and
+desktop, reduced motion, dialogs, contrast, focus rings and a page weight budget. It only reads the repo and
+never publishes. To run it yourself: `npm install --no-save playwright && npx playwright install chromium`,
+then `node tests/browser/smoke.mjs chromium`.
+
 ### GitHub Pages Setup
 
 1. Repository is configured to serve from `main` branch
