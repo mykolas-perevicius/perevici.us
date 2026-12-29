@@ -622,7 +622,8 @@ if (engine === 'chromium') {
 
 await browser.close();
 server.kill();
-for (const note of notes) annotate('notice', note);
+// GitHub shows at most ten annotations per step, so send them as one
+annotate('notice', notes.join('\n'));
 if (problems.length) {
   // Name each problem once, with the setups that show it
   const setups = new Map();
@@ -633,7 +634,6 @@ if (problems.length) {
   }
   const lines = [...setups].map(([text, places]) => `${text} [${places.join(', ')}]`);
   for (const line of lines) console.log(`PROBLEM ${line}`);
-  // GitHub shows at most ten annotations per step, so send them as one
   annotate('error', lines.join('\n').slice(0, 60000));
   process.exit(1);
 }

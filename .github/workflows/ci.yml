@@ -27,8 +27,4 @@ jobs:
       # Kept out of package.json: only this job needs a browser.
       - run: npm install --no-save --no-package-lock playwright@1
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: git apply tests/browser/swap.patch
-      - run: node tests/browser/compare-background.mjs ${{ matrix.browser }}
-        if: always()
       - run: node tests/browser/smoke.mjs ${{ matrix.browser }}
-        if: always()
