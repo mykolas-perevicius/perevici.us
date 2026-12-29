@@ -1,3 +1,13 @@
+/* Arial scaled to Inter's proportions, so the text hardly moves when Inter arrives */
+@font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial');
+    size-adjust: 107.06%;
+    ascent-override: 90.49%;
+    descent-override: 22.56%;
+    line-gap-override: 0%;
+}
+
 /* Theme CSS Variables */
 :root {
     /* Core theme tokens - Dark (default) */
@@ -48,7 +58,7 @@
 
     /* Typography */
     --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-display: 'Space Grotesk', 'Inter', sans-serif;
 
     /* Layout */

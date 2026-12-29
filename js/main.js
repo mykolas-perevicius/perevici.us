@@ -1,17 +1,8 @@
 // Main initialization - Critical modules only
 // Theme Management
 function initTheme() {
-    // Auto-detect system preference if no saved preference
-    let theme = localStorage.getItem('theme');
-
-    if (!theme) {
-        // Check system preference
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        theme = prefersDark ? 'dark' : 'light';
-    }
-
-    document.documentElement.setAttribute('data-theme', theme);
-    updateThemeIcon(theme);
+    // A script in the page's head has already picked the saved or the system theme
+    updateThemeIcon(document.documentElement.getAttribute('data-theme'));
 
     const themeToggle = document.getElementById('themeToggle');
     if (themeToggle) {
