@@ -94,14 +94,6 @@ function startBackground(canvas, THREE) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const smallScreen = window.matchMedia('(max-width: 768px)');
 
-    // Section-based opacity targets for depth effect
-    const SECTION_OPACITY = {
-        hero: 1.0,       // 100% - full vibrancy at top
-        projects: 0.3,   // 30% - dimmed for content focus
-        experience: 0.1, // 10% - subtle background
-        footer: 0.0      // 0% - solid background
-    };
-
     let currentOpacity = 1.0;
     let targetOpacity = 1.0;
     let currentLineOpacity = 0.15;
@@ -282,39 +274,24 @@ function startBackground(canvas, THREE) {
         return start + (end - start) * t;
     }
 
+    // Full strength in the hero, dimmer along the experience and projects, and gone once the
+    // contact section, which is opaque, covers half the screen or the page ends
     function updateScrollOpacity() {
-        const scrollY = window.scrollY;
-        const windowHeight = window.innerHeight;
+        const viewport = window.innerHeight;
+        const hero = document.querySelector('.hero');
+        const contact = document.getElementById('contact');
+        const pageEnd = document.documentElement.scrollHeight - viewport;
 
-        // Get section positions (with fallbacks)
-        const heroSection = document.querySelector('.hero');
-        const projectsSection = document.getElementById('projects');
-        const experienceSection = document.getElementById('experience');
-        const footerSection = document.querySelector('.footer');
+        const start = (hero ? hero.offsetTop + hero.offsetHeight : viewport) * 0.7;
+        const end = Math.min(pageEnd - 2, contact ? contact.offsetTop - viewport / 2 : Infinity);
 
-        const heroEnd = heroSection ? heroSection.offsetTop + heroSection.offsetHeight : windowHeight;
-        const projectsEnd = projectsSection ? projectsSection.offsetTop + projectsSection.offsetHeight : heroEnd + windowHeight;
-        const experienceEnd = experienceSection ? experienceSection.offsetTop + experienceSection.offsetHeight : projectsEnd + windowHeight;
-
-        // Calculate which section we're in and interpolate
-        if (scrollY < heroEnd * 0.7) {
-            // In hero
-            targetOpacity = SECTION_OPACITY.hero;
-            targetLineOpacity = 0.15;
-        } else if (scrollY < projectsEnd * 0.8) {
-            // In projects - interpolate from hero to projects
-            const progress = (scrollY - heroEnd * 0.7) / (projectsEnd * 0.8 - heroEnd * 0.7);
-            targetOpacity = lerp(SECTION_OPACITY.hero, SECTION_OPACITY.projects, Math.min(progress, 1));
-            targetLineOpacity = lerp(0.15, 0.05, Math.min(progress, 1));
-        } else if (scrollY < experienceEnd * 0.9) {
-            // In experience
-            const progress = (scrollY - projectsEnd * 0.8) / (experienceEnd * 0.9 - projectsEnd * 0.8);
-            targetOpacity = lerp(SECTION_OPACITY.projects, SECTION_OPACITY.experience, Math.min(progress, 1));
-            targetLineOpacity = lerp(0.05, 0.02, Math.min(progress, 1));
-        } else {
-            // Footer
-            targetOpacity = SECTION_OPACITY.footer;
+        if (window.scrollY > 0 && window.scrollY >= end) {
+            targetOpacity = 0;
             targetLineOpacity = 0;
+        } else {
+            const progress = Math.min(1, Math.max(0, (window.scrollY - start) / Math.max(1, end - start)));
+            targetOpacity = lerp(1, 0.3, progress);
+            targetLineOpacity = lerp(0.15, 0.05, progress);
         }
         updateLoop();
     }
@@ -331,14 +308,16 @@ function startBackground(canvas, THREE) {
         }
     });
 
-    // Initial call to set opacity on load
+    // Initial call to set opacity on load, and again when the project filter changes the page's length
     updateScrollOpacity();
+    if ('ResizeObserver' in window) new ResizeObserver(updateScrollOpacity).observe(document.body);
 
     // Handle window resize
     function handleResize() {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        updateScrollOpacity();
     }
 
     window.addEventListener('resize', handleResize);

@@ -363,7 +363,7 @@ async function checkFirstPaint() {
 // The background fades out where it can no longer be seen, whatever the screen's height
 // and however short the project filter makes the page
 async function checkBackgroundStops() {
-  const tall = { viewport: { width: 1280, height: 1800 } };
+  const tall = { viewport: { width: 1440, height: 2560 } };
   for (const [name, options] of Object.entries({ ...VIEWPORTS, tall })) {
     where = `${name} background`;
     const { context, page } = await open({ ...options, colorScheme: 'dark' });
